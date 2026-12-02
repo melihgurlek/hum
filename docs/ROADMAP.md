@@ -6,6 +6,33 @@ Updated in every PR. Newest done items at the top of each section.
 
 | PR | What |
 |---|---|
+| v0.1.0 | First release (2026-12-02): Android APK signed with a release key, Windows installer built by CI from the tag, Fedora RPM. A `v*` tag builds the installer and attaches it to a draft release; the APK and RPM are added by hand |
+| #78 | Windows smoke test waits up to 90 s for the engine's first log line instead of a fixed 25 s; the fixed wait failed twice with hum up and no log yet |
+| #77 | README: measurements without naming other apps, the stale "under 3 % with the screen off" claim (offload era) replaced, downloads from Releases. Fedora RPM depends on `mpv-libs` |
+| #76 | Skipping fast pauses the old song: while each skip's stream lookup was cancelled by the next, the song from before the skips played on under every new title and cover |
+| #75 | Phone: hum reopens on the tab it was left on with no back history, so Back left the app; now Back goes Home first, and Back on Home sends hum to the background |
+| #74 | Radio plays in YouTube's order, minus blocked artists, songs skipped early in 14 days and songs heard in 2 hours; the taste ranking had pulled favorites up from deep in the list. Quick picks keep the ranking |
+| #73 | Android: audio offload off. Streamed songs took ~2.5 s to sound with it, ~0.4 s without; screen-off CPU 4.4 % → 54.6 % of a core |
+| #72 | Search: tapping it again goes to the top with the field focused; recent searches stay put when played |
+| #71 | Phone: watch controls work (Media3 accepts every controller), swiping hum away stops the music, Now Playing cover stays put |
+| #70 | Home: Your artists, and your YouTube Music shelves below |
+| #69 | Artist Play plays all their songs (the ~150-song artist playlist); radio waits for an album's end; fast skipping no longer jumps back to an earlier song |
+| #68 | Up next keeps its place when you tap a song |
+| #66–#67 | Sharper covers on Now Playing, album pages and the lock screen |
+| #63–#65 | App icon: the wave, sized like other desktop icons |
+| #60, #62 | README rewritten for going public; #51 added the GPL-3.0 license |
+| #61 | Recently played shows a song once, not once per release |
+| #59 | Playlists A to Z; CLAUDE.md for agents |
+| #58 | Accent matches the cover's main color |
+| #57 | Settings: clear listening history |
+| #55–#56 | Desktop: the sidebar is the Library, no webview right-click menu, one set of controls under Now Playing |
+| #53 | Saved queue kept by the engine, not the page |
+| #52 | Home: dropped Keep going and Play all |
+| #50, #54 | Android: no position updates while the page is hidden; memory measured with the WebView renderer counted |
+| #49 | Android: saved songs, downloads, cache size setting |
+| #48 | Android audio offload (later turned off in #73) |
+| #47 | Android tap to sound ~1.15 s → ~0.5 s: 0.5 s start buffer, prefetch on touch-down |
+| #46 | Phone layout, repeat and shuffle |
 | #45 | Android spike, passed: hum runs on a Galaxy S23 FE with the Rust engine driving Media3 ExoPlayer in a foreground service; songs keep advancing with the app swiped away and the screen off. Against Metrolist and SimpMusic on the same phone: smallest APK (16 MB), fastest tap to sound (1.34 s vs 2.1 and 2.4), least memory and screen-off CPU (16.9 % vs 34.8 and 25.9) |
 | #44 | Sleep timer (moon in the player bar): pause after 15, 30, 45 or 60 minutes or at the end of this song, fading out over the last 30 s (10 s at a song's end), then the volume goes back for next time. The button shows the minutes left |
 | #43 | The queue and your place in it come back on launch, paused: the song, its cover color and the position. Nothing loads until you press play (no requests at launch); play resumes where you left off, and seeking first moves that spot |
@@ -44,15 +71,16 @@ Updated in every PR. Newest done items at the top of each section.
 
 ## Next
 
-Status 2026-11-12 (Linux): sign-in, account sync and the song cache (#33) work against a real
-account. Order below comes from [COMPETITORS.md](COMPETITORS.md): every dead client died of
-playback breaking, so reliability comes first.
+Status 2026-12-02: v0.1.0 is built for Android, Windows and Fedora, and the TODO list from daily
+use is cleared.
 
-1. **Test on Windows** (WebView2): sign-in, account sync, the song cache, account radio.
-2. **Test the song cache by hand**: seeking or skipping mid-song must discard the recording; a
-   song played to the end shows up under Settings → Saved songs.
-3. **Android port** ([MOBILE.md](MOBILE.md)): phone layouts, song info on the lock screen,
-   audio offload and a shorter start buffer, song cache and Data used on Android.
+1. **Listen to the new radio for a week** (#74). If it still drifts off theme, mock up radio
+   steering ("more like this", "not this artist today") before writing engine code.
+2. **Flatpak** for Linux beyond Fedora.
+3. **Test on Windows** (WebView2) by hand: sign-in, account sync, the song cache.
+   And the song cache anywhere: seeking or skipping mid-song must discard the recording.
+4. Music memory (history as the product) waits: there's about a month of play history, so it
+   would show little until a Google Takeout import exists.
 
 ## Later
 
