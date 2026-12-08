@@ -276,7 +276,7 @@
     <div class="account lists">
       <span class="who">
         <span class="ol">Report a problem</span>
-        <span class="od">Opens a GitHub issue in your browser with your version, system and recent errors filled in. Nothing is sent until you submit it.</span>
+        <span class="od">Opens a GitHub issue in your browser with your version, system and the end of the log filled in. Nothing is sent until you submit it.</span>
       </span>
       <button class="quiet" onclick={() => api.reportProblem().catch((e) => showToast(String(e)))}>Report</button>
     </div>

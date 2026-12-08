@@ -630,24 +630,30 @@ fn ui_log(message: String) {
 
 const ISSUES: &str = "https://github.com/melihgurlek/hum/issues/new";
 
-/// What a report carries: the version, the system, and the last warnings and errors from the
-/// log, with the home folder hidden. Nothing is sent; the person reads it on GitHub and decides.
-fn report_text(log: &str, home: Option<&str>) -> String {
-    let mut lines: Vec<&str> = log.lines().filter(|l| l.contains("[WARN]") || l.contains("[ERROR]")).collect();
-    lines.drain(..lines.len().saturating_sub(30));
-    let mut tail = lines.join("\n");
+/// What a report carries: the version, the system, and the end of the log, with the home folder
+/// hidden. Nothing is sent; the person reads it on GitHub and decides.
+fn report_text(log: Option<&str>, home: Option<&str>) -> String {
+    let Some(log) = log else {
+        return report_body("(the log file could not be read)");
+    };
+    let lines: Vec<&str> = log.lines().collect();
+    let mut tail = lines[lines.len().saturating_sub(40)..].join("\n");
     if let Some(home) = home.filter(|h| h.len() > 1) {
         tail = tail.replace(home, "~");
     }
     // The address bar holds about 8 kB, and each character can cost three.
     let start = tail.len().saturating_sub(2400);
     let start = (start..=tail.len()).find(|i| tail.is_char_boundary(*i)).unwrap_or(tail.len());
+    report_body(&tail[start..])
+}
+
+fn report_body(tail: &str) -> String {
     format!(
-        "hum {} on {} {}\n\nWhat happened:\n\n\nRecent warnings and errors from the log:\n```\n{}\n```\n",
+        "hum {} on {} {}\n\nWhat happened:\n\n\nEnd of the log:\n```\n{}\n```\n",
         env!("CARGO_PKG_VERSION"),
         std::env::consts::OS,
         std::env::consts::ARCH,
-        &tail[start..]
+        tail
     )
 }
 
@@ -657,7 +663,7 @@ fn report_problem(app: tauri::AppHandle) -> Res<()> {
     use tauri_plugin_opener::OpenerExt;
     let log = app.path().app_log_dir().ok().and_then(|d| std::fs::read_to_string(d.join("hum.log")).ok());
     let home = app.path().home_dir().ok().map(|h| h.to_string_lossy().into_owned());
-    let body = report_text(log.as_deref().unwrap_or(""), home.as_deref());
+    let body = report_text(log.as_deref(), home.as_deref());
     let enc = |s: &str| s.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-._~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect::<String>();
     let url = format!("{ISSUES}?title={}&body={}", enc("Problem: "), enc(&body));
     app.opener().open_url(url, None::<&str>).map_err(err)
@@ -925,16 +931,17 @@ mod tests {
     use super::report_text;
 
     #[test]
-    fn report_keeps_recent_problems_and_hides_home() {
+    fn report_ends_with_the_log_and_hides_home() {
         let log = "[a][INFO] fine\n[b][WARN] failed at /home/x/hum.db\n[c][ERROR] panic: boom\n";
-        let t = report_text(log, Some("/home/x"));
-        assert!(t.contains("[WARN] failed at ~/hum.db") && t.contains("[ERROR] panic: boom"));
-        assert!(!t.contains("fine") && !t.contains("/home/x"));
+        let t = report_text(Some(log), Some("/home/x"));
+        assert!(t.contains("[INFO] fine") && t.contains("[WARN] failed at ~/hum.db") && t.contains("[ERROR] panic: boom"));
+        assert!(!t.contains("/home/x"));
+        assert!(report_text(None, None).contains("could not be read"));
     }
 
     #[test]
     fn report_stays_short() {
         let log = "[a][WARN] é".repeat(2000);
-        assert!(report_text(&log, None).len() < 3000);
+        assert!(report_text(Some(&log), None).len() < 3000);
     }
 }
