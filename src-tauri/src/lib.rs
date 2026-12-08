@@ -628,6 +628,41 @@ fn ui_log(message: String) {
     log::warn!(target: "ui", "{message}");
 }
 
+const ISSUES: &str = "https://github.com/melihgurlek/hum/issues/new";
+
+/// What a report carries: the version, the system, and the last warnings and errors from the
+/// log, with the home folder hidden. Nothing is sent; the person reads it on GitHub and decides.
+fn report_text(log: &str, home: Option<&str>) -> String {
+    let mut lines: Vec<&str> = log.lines().filter(|l| l.contains("[WARN]") || l.contains("[ERROR]")).collect();
+    lines.drain(..lines.len().saturating_sub(30));
+    let mut tail = lines.join("\n");
+    if let Some(home) = home.filter(|h| h.len() > 1) {
+        tail = tail.replace(home, "~");
+    }
+    // The address bar holds about 8 kB, and each character can cost three.
+    let start = tail.len().saturating_sub(2400);
+    let start = (start..=tail.len()).find(|i| tail.is_char_boundary(*i)).unwrap_or(tail.len());
+    format!(
+        "hum {} on {} {}\n\nWhat happened:\n\n\nRecent warnings and errors from the log:\n```\n{}\n```\n",
+        env!("CARGO_PKG_VERSION"),
+        std::env::consts::OS,
+        std::env::consts::ARCH,
+        &tail[start..]
+    )
+}
+
+/// Opens a prefilled GitHub issue in the browser.
+#[tauri::command]
+fn report_problem(app: tauri::AppHandle) -> Res<()> {
+    use tauri_plugin_opener::OpenerExt;
+    let log = app.path().app_log_dir().ok().and_then(|d| std::fs::read_to_string(d.join("hum.log")).ok());
+    let home = app.path().home_dir().ok().map(|h| h.to_string_lossy().into_owned());
+    let body = report_text(log.as_deref().unwrap_or(""), home.as_deref());
+    let enc = |s: &str| s.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-._~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect::<String>();
+    let url = format!("{ISSUES}?title={}&body={}", enc("Problem: "), enc(&body));
+    app.opener().open_url(url, None::<&str>).map_err(err)
+}
+
 /// Cover art goes through Rust: cached on disk (no data spent twice, works offline) and fetched
 /// by reqwest, since WebKitGTK's own network stack failed to load googleusercontent images.
 /// The page asks for `img://localhost/<percent-encoded original URL>`.
@@ -709,7 +744,15 @@ fn percent_decode(s: &str) -> Result<String, ()> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // A crash goes to the log before the app dies, so a report can carry it.
+    let default_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        log::error!("panic: {info}");
+        log::logger().flush();
+        default_hook(info);
+    }));
     tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
         .plugin(
             tauri_plugin_log::Builder::default()
                 .level(log::LevelFilter::Info)
@@ -870,8 +913,28 @@ pub fn run() {
             sync_playlist,
             sign_in,
             sign_out,
-            ui_log
+            ui_log,
+            report_problem
         ])
         .run(tauri::generate_context!())
         .expect("error while running hum");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::report_text;
+
+    #[test]
+    fn report_keeps_recent_problems_and_hides_home() {
+        let log = "[a][INFO] fine\n[b][WARN] failed at /home/x/hum.db\n[c][ERROR] panic: boom\n";
+        let t = report_text(log, Some("/home/x"));
+        assert!(t.contains("[WARN] failed at ~/hum.db") && t.contains("[ERROR] panic: boom"));
+        assert!(!t.contains("fine") && !t.contains("/home/x"));
+    }
+
+    #[test]
+    fn report_stays_short() {
+        let log = "[a][WARN] é".repeat(2000);
+        assert!(report_text(&log, None).len() < 3000);
+    }
 }
