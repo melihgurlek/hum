@@ -201,7 +201,7 @@
       <section class="songs">
         <h2>Songs</h2>
         <div class="list">
-          {#each listed as t (t.id)}
+          {#each listed as t, i (`${i} ${t.id}`)}
             <TrackRow track={t} onplay={() => playSong(t)} />
           {/each}
         </div>

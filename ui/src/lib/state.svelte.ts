@@ -281,7 +281,7 @@ export function openAlbum(id: string | null | undefined) {
 export async function playAlbum(id: string, shuffle = false) {
   try {
     const a = await loadAlbum(id)
-    if (a.tracks.length) playList(shuffle ? shuffled(a.tracks) : a.tracks, 0, a.title)
+    if (a.tracks.length) playList(shuffle ? shuffled(a.tracks) : a.tracks, 0, a.card.title)
   } catch (e) {
     showToast(String(e))
   }
