@@ -62,6 +62,21 @@ player.
 - Working set counts shared WebView2 pages several times; private memory is the closer number.
   Most of it is WebView2 (365 MB of the 414 MB working set at idle).
 
+### Linux, by process (2026-12-02)
+
+Release build of main, Fedora KDE, idle on Home, PSS from `/proc/<pid>/smaps_rollup`:
+
+| Process | Memory |
+|---|---|
+| hum (engine, GTK, WebKit's UI side, GL drivers) | 151 MB |
+| WebKitWebProcess (the page) | 163 MB |
+| WebKitNetworkProcess | 20 MB |
+| **Total** | **335 MB** |
+
+The engine and libmpv alone (`examples/play`, no UI) use 73 MB while playing. So about three
+quarters of hum's desktop memory is the UI stack; a native UI could save ~150 MB at best,
+which isn't worth a second UI for Android (one WebView UI serves both).
+
 ## Disk
 
 | What | Size |
