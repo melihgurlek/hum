@@ -709,19 +709,19 @@ async fn update_available(app: State<'_, App>) -> Res<Option<Update>> {
         html_url: String,
         assets: Vec<Asset>,
     }
-    let r: Release = app
+    let res = app
         .http
         .get("https://api.github.com/repos/melihgurlek/hum/releases/latest")
         .header("User-Agent", "hum")
         .header("Accept", "application/vnd.github+json")
         .send()
         .await
-        .map_err(err)?
-        .error_for_status()
-        .map_err(err)?
-        .json()
-        .await
         .map_err(err)?;
+    // No published release yet (only drafts): nothing newer.
+    if res.status() == reqwest::StatusCode::NOT_FOUND {
+        return Ok(None);
+    }
+    let r: Release = res.error_for_status().map_err(err)?.json().await.map_err(err)?;
     let (Some(latest), Some(this)) = (version(&r.tag_name), version(env!("CARGO_PKG_VERSION"))) else {
         return Ok(None);
     };
