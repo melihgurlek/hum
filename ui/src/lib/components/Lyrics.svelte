@@ -36,12 +36,13 @@
   // the last line sung and fills until the next one starts, so a still screen doesn't look stuck.
   const GAP = 8 // s between line starts that counts as a break
   const SUNG = 4 // s a line is taken to last before the break shows
-  let brk = $state<{ after: number; from: number; to: number } | null>(null)
+  // `inline`: the lyrics mark this break themselves with an empty line, which fills in place.
+  let brk = $state<{ after: number; from: number; to: number; inline?: boolean } | null>(null)
   let fill = $state(0)
   function breakAt(pos: number, i: number) {
     const next = lines?.[i + 1]
     if (!lines || !next) return null
-    if (i >= 0 && !lines[i].text) return null // an empty line already shows ♪
+    if (i >= 0 && !lines[i].text) return pos < next.at ? { after: i, from: lines[i].at, to: next.at, inline: true } : null
     const start = i < 0 ? 0 : lines[i].at
     const from = i < 0 ? 0 : start + SUNG
     return next.at - start >= GAP && pos >= from ? { after: i, from, to: next.at } : null
@@ -123,9 +124,9 @@
     {#each lines as line, i (i)}
       <button class="line" class:active={i === active} class:past={i < active} data-i={i}
         onclick={() => ((following = true), api.seek(line.at))}>
-        {line.text || '♪'}
+        {#if line.text}{line.text}{:else}<span class="break" style:--p={brk?.after === i && brk.inline ? fill : i < active ? 1 : 0}>♪</span>{/if}
       </button>
-      {#if brk?.after === i}<p class="break" style:--p={fill} aria-hidden="true">♪</p>{/if}
+      {#if brk?.after === i && !brk.inline}<p class="break" style:--p={fill} aria-hidden="true">♪</p>{/if}
     {/each}
     <div class="pad"></div>
     <p class="credit">Lyrics from {lyrics.source}</p>
@@ -222,6 +223,10 @@
     );
     -webkit-background-clip: text;
     background-clip: text;
+  }
+  .line .break {
+    display: block;
+    padding: 0;
   }
   .plain {
     white-space: pre-line;
