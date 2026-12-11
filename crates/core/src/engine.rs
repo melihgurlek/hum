@@ -126,13 +126,19 @@ impl State {
     /// (a blocked artist's) stay out; songs added since (radio) follow in their order.
     fn unshuffle(&mut self) {
         let Some(original) = self.unshuffled.take() else { return };
-        let current = self.queue.get(self.index).map(|t| t.id.clone());
+        // By id and title: one album can list two songs under the same id (a studio and an
+        // acoustic take), and matching by id alone jumps back to the first of them.
+        let current = self.queue.get(self.index).map(|t| (t.id.clone(), t.title.clone()));
         let now: std::collections::HashSet<&str> = self.queue.iter().map(|t| t.id.as_str()).collect();
         let was: std::collections::HashSet<&str> = original.iter().map(|t| t.id.as_str()).collect();
         let added: Vec<Track> = self.queue.iter().filter(|t| !was.contains(t.id.as_str())).cloned().collect();
         let mut queue: Vec<Track> = original.into_iter().filter(|t| now.contains(t.id.as_str())).collect();
         queue.extend(added);
-        self.index = current.and_then(|id| queue.iter().position(|t| t.id == id)).unwrap_or(0);
+        let is_current = |t: &Track| current.as_ref().is_some_and(|(id, title)| t.id == *id && t.title == *title);
+        self.index = match queue.get(self.index) {
+            Some(t) if is_current(t) => self.index,
+            _ => queue.iter().position(is_current).unwrap_or(0),
+        };
         self.queue = queue;
     }
 
@@ -1636,6 +1642,56 @@ mod tests {
         let expected: String = "abcdefghz".chars().filter(|c| c.to_string() != dropped).collect();
         assert_eq!(ids(&st.queue), expected);
         assert_eq!(st.queue[st.index].id, playing);
+    }
+
+    #[test]
+    fn unshuffle_keeps_the_right_copy_of_a_repeated_id() {
+        // YouTube Music gives "Bu Akşam" and "Bu Akşam (Akustik)" on one album the same video id.
+        let t = |id: &str, title: &str| super::Track {
+            id: id.into(),
+            title: title.into(),
+            artists: vec![],
+            artist_id: None,
+            artist_ids: vec![],
+            album: None,
+            album_id: None,
+            duration: None,
+            thumb: None,
+            cover: None,
+        };
+        let queue = vec![t("a", "a"), t("x", "Bu Akşam"), t("b", "b"), t("c", "c"), t("x", "Bu Akşam (Akustik)"), t("d", "d")];
+        let mut st = super::State {
+            queue,
+            index: 4,
+            autoplay: false,
+            repeat: super::Repeat::Off,
+            shuffle: true,
+            unshuffled: None,
+            repeat_queued: false,
+            requested_at: None,
+            play_seq: 0,
+            next_loaded: None,
+            radio_seed: None,
+            radio_started: false,
+            radio_of: HashMap::new(),
+            position: 0.0,
+            retried: None,
+            skipped: 0,
+            resume_at: None,
+            playing: None,
+        };
+        // Shuffle on and straight off: nothing moved, so nothing may change.
+        st.shuffle_upcoming();
+        st.unshuffle();
+        assert_eq!(st.index, 4);
+        assert_eq!(st.queue[st.index].title, "Bu Akşam (Akustik)");
+        // Shuffle on, play on to the later copy, shuffle off: the same copy stays current.
+        st.index = 1;
+        st.shuffle_upcoming();
+        st.index = st.queue.iter().position(|t| t.title == "Bu Akşam (Akustik)").unwrap();
+        st.unshuffle();
+        assert_eq!(st.queue[st.index].title, "Bu Akşam (Akustik)");
+        assert_eq!(st.index, 4);
     }
 
     #[test]

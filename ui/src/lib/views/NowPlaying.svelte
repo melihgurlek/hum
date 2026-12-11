@@ -25,12 +25,22 @@
   // your finger.
   const rows = $derived.by(() => {
     const from = Math.max(0, player.index - 50)
+    const to = player.index + 51
+    // A queue can hold one id twice (an album listing two takes under one video id), so each
+    // row's key counts which copy of its id it is. Counted from the queue's start, keys stay put
+    // as the window moves, so rows still slide when the song changes.
+    const seen = new Map<string, number>()
+    const keys = player.queue.slice(0, to).map((t) => {
+      const n = seen.get(t.id) ?? 0
+      seen.set(t.id, n + 1)
+      return `${t.id} ${n}`
+    })
     // `head`: the song a run of upcoming autoplay songs is like, on the first song of the run.
-    return player.queue.slice(from, player.index + 51).map((t, i, list) => {
+    return player.queue.slice(from, to).map((t, i, list) => {
       const at = from + i
       const seed = at > player.index ? player.radio[t.id] : undefined
       const prev = at - 1 > player.index ? player.radio[list[i - 1]?.id] : undefined
-      return { t, at, head: seed && seed !== prev ? seed : null }
+      return { t, at, key: keys[at], head: seed && seed !== prev ? seed : null }
     })
   })
   /** Where the song playing came from: autoplay, else what was picked to play. */
@@ -365,7 +375,7 @@
             <input class="switch" type="checkbox" checked={ui.autoplay} onchange={(e) => setAutoplay(e.currentTarget.checked)} />
           </label>
           <div class="queue scroll" bind:this={queueEl}>
-            {#each rows as { t: q, at, head } (q.id)}
+            {#each rows as { t: q, at, head, key } (key)}
               <div class="qitem" animate:flip={{ duration: 260 * motion, easing: cubicOut }}>
               {#if head}<p class="qhead">Autoplay: songs like {head}<span>Added because autoplay is on. Turn it off to stop when your queue ends.</span></p>{/if}
               <button

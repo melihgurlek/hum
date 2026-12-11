@@ -107,7 +107,7 @@
         <p class="muted">Finding songs like {seed.title}…</p>
       {:else}
         <div class="picks">
-          {#each shownPicks as t, i (t.id)}
+          {#each shownPicks as t, i (`${i} ${t.id}`)}
             <TrackRow track={t} showDuration={false} onplay={() => playList(picks, i, fresh ? 'Your liked songs' : 'Quick picks')} />
           {/each}
         </div>
@@ -121,7 +121,7 @@
       <section>
         <h2>Recently played</h2>
         <div class="tiles">
-          {#each recentShown as t (t.id)}
+          {#each recentShown as t, i (`${i} ${t.id}`)}
             <button class="tile" use:prefetchOnHover={t.id} onclick={() => playList([t], 0, 'Recently played')}>
               {#if t.cover}<img class="cover art" src={img(t.cover)} alt="" loading="lazy" />{:else}<div class="cover art"></div>{/if}
               <span class="ellipsis tt">{t.title}</span>
@@ -176,14 +176,14 @@
         </div>
         {#if shelf.songs.length}
           <div class="picks">
-            {#each shelf.songs.slice(0, 8) as t, i (t.id)}
+            {#each shelf.songs.slice(0, 8) as t, i (`${i} ${t.id}`)}
               <TrackRow track={t} showDuration={false} onplay={() => playList(shelf.songs, i, shelf.title)} />
             {/each}
           </div>
         {/if}
         {#if shelf.cards.length}
           <div class="row" style:--cols={cols} bind:clientWidth={rowWidth}>
-            {#each shelf.cards.slice(0, shown) as c (c.id)}
+            {#each shelf.cards.slice(0, shown) as c, i (`${i} ${c.id}`)}
               {#if c.type === 'album'}
                 <AlbumCard album={c} showArtist />
               {:else}

@@ -57,7 +57,7 @@
     </header>
 
     <div class="list">
-      {#each album.tracks as t, i (t.id)}
+      {#each album.tracks as t, i (`${i} ${t.id}`)}
         <TrackRow track={t} number={i + 1} detail={t.artists.join(', ') === albumArtists ? '' : undefined}
           onplay={() => album && playList(album.tracks, i, album.title)} />
       {/each}

@@ -63,7 +63,7 @@
       <section>
         <h2>Top songs</h2>
         <div class="list">
-          {#each artist.top as t, i (t.id)}
+          {#each artist.top as t, i (`${i} ${t.id}`)}
             <TrackRow track={t} showDuration={false} detail={t.album ?? undefined} onplay={() => playTop(i)} />
           {/each}
         </div>

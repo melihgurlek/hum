@@ -78,7 +78,7 @@
         <DownloadButton target="liked" />
       </div>
       <div class="list">
-        {#each liked as t, i (t.id)}
+        {#each liked as t, i (`${i} ${t.id}`)}
           <TrackRow track={t} onplay={() => playList(liked, i, 'Liked songs')} />
         {/each}
       </div>

@@ -163,7 +163,7 @@
 
     {#if pl.tracks.length}
       <div class="list">
-        {#each pl.tracks as t, i (t.id)}
+        {#each pl.tracks as t, i (`${i} ${t.id}`)}
           <div
             class="drag"
             class:over={dragOver === i && dragFrom !== i}
