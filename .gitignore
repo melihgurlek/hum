@@ -12,3 +12,4 @@ src-tauri/libmpv-2.dll
 
 # graphify knowledge graph output
 graphify-out/
+observe-sessions/
