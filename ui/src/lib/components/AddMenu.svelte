@@ -74,7 +74,10 @@
   const single = $derived(ui.addMenu?.tracks.length === 1 ? ui.addMenu.tracks[0] : null)
 </script>
 
-<svelte:window onkeydown={(e) => e.key === 'Escape' && close()} />
+<!-- Capture runs before Now Playing's Escape: one press closes the menu, not what's behind it. -->
+<svelte:window onkeydowncapture={(e) => {
+  if (e.key === 'Escape' && ui.addMenu) (e.stopPropagation(), close())
+}} />
 
 {#if ui.addMenu}
   <button class="backdrop" transition:fade={{ duration: 180 }} aria-label="Close menu" onclick={close} oncontextmenu={(e) => (e.preventDefault(), close())}></button>
