@@ -111,6 +111,9 @@ struct State {
     resume_at: Option<f64>,
     /// The play in progress, recorded to the library when the track changes.
     playing: Option<PlayRecord>,
+    /// The length the player reported for a file that hasn't started yet: it reports it on
+    /// load, before the play record exists.
+    loaded_duration: Option<f64>,
 }
 
 impl State {
@@ -347,6 +350,7 @@ impl Engine {
                 retried: None,
                 skipped: 0,
                 playing: None,
+                loaded_duration: None,
             }),
             streams: Mutex::new(HashMap::new()),
             resolving: Mutex::new(HashMap::new()),
@@ -1280,8 +1284,12 @@ impl Engine {
                     self.emit(Update::Position { secs });
                 }
                 PlayerEvent::Duration(secs) => {
-                    if let Some(rec) = self.0.state.lock().unwrap().playing.as_mut() {
-                        rec.duration = secs;
+                    {
+                        let mut st = self.0.state.lock().unwrap();
+                        match st.playing.as_mut() {
+                            Some(rec) => rec.duration = secs,
+                            None => st.loaded_duration = Some(secs),
+                        }
                     }
                     self.emit(Update::Duration { secs });
                 }
@@ -1409,10 +1417,11 @@ impl Engine {
             };
             st.retried = None;
             st.skipped = 0;
+            let loaded = st.loaded_duration.take();
             if !same {
                 if let Some(track) = st.queue.iter().find(|t| t.id == video_id).cloned() {
                     st.playing = Some(PlayRecord {
-                        duration: track.duration.unwrap_or(0) as f64,
+                        duration: loaded.unwrap_or(track.duration.unwrap_or(0) as f64),
                         track,
                         started_at: library::now(),
                         position: 0.0,
@@ -1626,6 +1635,7 @@ mod tests {
             skipped: 0,
             resume_at: None,
             playing: None,
+            loaded_duration: None,
         };
         st.shuffle_upcoming();
         assert_eq!(&ids(&st.queue)[..2], "ab");
@@ -1679,6 +1689,7 @@ mod tests {
             skipped: 0,
             resume_at: None,
             playing: None,
+            loaded_duration: None,
         };
         // Shuffle on and straight off: nothing moved, so nothing may change.
         st.shuffle_upcoming();
@@ -1727,6 +1738,7 @@ mod tests {
             skipped: 0,
             resume_at: None,
             playing: None,
+            loaded_duration: None,
         };
         assert_eq!((st.upcoming(), st.after_current()), (None, None));
         st.repeat = super::Repeat::All;
