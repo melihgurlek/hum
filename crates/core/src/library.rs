@@ -279,9 +279,14 @@ impl Library {
     }
 
     fn upsert_track(db: &Connection, t: &Track) -> Result<()> {
+        // YouTube Music sometimes sends no length; keep one learned earlier (see record_play).
         db.execute(
             "INSERT INTO tracks (id, json, artist, updated_at) VALUES (?1, ?2, ?3, ?4)
-             ON CONFLICT(id) DO UPDATE SET json = ?2, artist = ?3, updated_at = ?4",
+             ON CONFLICT(id) DO UPDATE SET artist = ?3, updated_at = ?4,
+               json = CASE WHEN json_extract(?2, '$.duration') IS NULL
+                             AND json_extract(json, '$.duration') IS NOT NULL
+                        THEN json_set(?2, '$.duration', json_extract(json, '$.duration'))
+                        ELSE ?2 END",
             params![t.id, serde_json::to_string(t)?, artist_key(t), now()],
         )?;
         Ok(())
@@ -296,13 +301,19 @@ impl Library {
     ) -> Result<Outcome> {
         let outcome = Outcome::classify(listened_secs, duration_secs);
         let db = self.db.lock().unwrap();
-        Self::upsert_track(&db, track)?;
+        // The player knows the length even when YouTube Music sent none: keep it, so lists
+        // stop showing –:–– for the song.
+        let mut track = track.clone();
+        if track.duration.is_none() && duration_secs >= 1.0 {
+            track.duration = Some(duration_secs.round() as u32);
+        }
+        Self::upsert_track(&db, &track)?;
         db.execute(
             "INSERT INTO plays (track_id, artist, played_at, listened_secs, duration_secs, outcome)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
             params![
                 track.id,
-                artist_key(track),
+                artist_key(&track),
                 played_at,
                 listened_secs,
                 duration_secs,
@@ -1170,6 +1181,24 @@ mod tests {
         assert_eq!(marks, vec!["liked"], "deleting a playlist drops its mark");
         lib.clear_downloads().unwrap();
         assert!(lib.download_sets().unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_played_song_keeps_the_length_youtube_left_out() {
+        let lib = Library::memory().unwrap();
+        let mut t = track("a", "x");
+        t.duration = None;
+        lib.set_liked(&t, true).unwrap();
+        assert_eq!(lib.liked().unwrap()[0].duration, None);
+        lib.record_play(&t, 0, 30.0, 230.4).unwrap();
+        assert_eq!(lib.liked().unwrap()[0].duration, Some(230));
+        // A later sync sends the song without a length again: the learned one stays.
+        lib.set_liked(&t, true).unwrap();
+        assert_eq!(lib.liked().unwrap()[0].duration, Some(230));
+        // A length YouTube does send still wins.
+        t.duration = Some(231);
+        lib.set_liked(&t, true).unwrap();
+        assert_eq!(lib.liked().unwrap()[0].duration, Some(231));
     }
 
     #[test]
