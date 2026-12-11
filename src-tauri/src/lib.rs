@@ -774,6 +774,9 @@ pub fn run() {
                 .target(tauri_plugin_log::Target::new(tauri_plugin_log::TargetKind::Stdout))
                 // A fixed name, so a report finds the file on every platform.
                 .target(tauri_plugin_log::Target::new(tauri_plugin_log::TargetKind::LogDir { file_name: Some("hum".into()) }))
+                // Also sets the dated, levelled line format; mobile's default is only "[target] msg",
+                // which leaves a report without times and without the warnings it picks out.
+                .timezone_strategy(tauri_plugin_log::TimezoneStrategy::UseUtc)
                 .level(log::LevelFilter::Info)
                 .build(),
         )
