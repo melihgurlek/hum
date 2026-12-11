@@ -614,19 +614,23 @@ fn android_sign_in_page_load(webview: &tauri::Webview, payload: &tauri::webview:
 /// Google is done once a YouTube home page loads: music.youtube.com, or on Android, where it
 /// lands after the profile picker, m. or www.youtube.com. Not any other youtube.com page: the
 /// profile picker is one, and the session cookies are already there when it shows.
-/// The session cookies are on .youtube.com either way.
+/// The session cookies are on .youtube.com either way. They are set by the time the page starts
+/// loading, so there's no need to wait for YouTube Music's web app (~370 MB, 7 s on Windows);
+/// Finished still counts, in case they weren't there yet at the start.
 fn signed_in_page(payload: &tauri::webview::PageLoadPayload<'_>) -> bool {
     let url = payload.url();
-    payload.event() == tauri::webview::PageLoadEvent::Finished
-        && match url.host_str() {
-            Some("music.youtube.com") => true,
-            Some("youtube.com" | "www.youtube.com" | "m.youtube.com") => url.path() == "/",
-            _ => false,
-        }
+    match url.host_str() {
+        Some("music.youtube.com") => true,
+        Some("youtube.com" | "www.youtube.com" | "m.youtube.com") => url.path() == "/",
+        _ => false,
+    }
 }
 
-/// Reads the session cookies and signs in with them, then calls `done`. Clears `busy` when the
-/// page has no session yet, so the next page load tries again.
+/// Reads the session cookies and signs in with them, calling `done` to leave the YouTube page.
+/// Desktop leaves as soon as the cookies are read: the sign-in window can close while the main
+/// page waits. Android leaves after signing in, because there leaving reloads the app's page,
+/// which would miss the result. Clears `busy` when the page has no session yet, so the next
+/// page load tries again.
 fn take_session(webview: tauri::Webview, busy: Arc<std::sync::atomic::AtomicBool>, done: impl FnOnce() + Send + 'static) {
     // Reading cookies inside an event handler deadlocks on Windows.
     std::thread::spawn(move || {
@@ -643,6 +647,11 @@ fn take_session(webview: tauri::Webview, busy: Arc<std::sync::atomic::AtomicBool
             busy.store(false, std::sync::atomic::Ordering::SeqCst);
             return;
         }
+        let mut done = Some(done);
+        #[cfg(not(target_os = "android"))]
+        if let Some(d) = done.take() {
+            d();
+        }
         let handle = webview.app_handle().clone();
         let account = handle.state::<App>().account.clone();
         tauri::async_runtime::block_on(async move {
@@ -654,7 +663,9 @@ fn take_session(webview: tauri::Webview, busy: Arc<std::sync::atomic::AtomicBool
                         s.pull();
                     }
                     let _ = handle.emit("hum://account", Some(profile));
-                    done();
+                    if let Some(d) = done.take() {
+                        d();
+                    }
                 }
                 Err(e) => {
                     log::warn!("sign-in: {e:#}");
