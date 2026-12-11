@@ -1071,6 +1071,21 @@ impl Engine {
         self.prefetch_next().await;
     }
 
+    /// Stop a radio the user started: the song playing stays, the radio's songs after it go.
+    /// Autoplay, when on, then goes on from it as after any queue.
+    pub fn stop_radio(&self) {
+        {
+            let mut st = self.0.state.lock().unwrap();
+            if !st.radio_started {
+                return;
+            }
+            st.radio_started = false;
+            st.radio_seed = None;
+        }
+        // Keeps what has played and the song playing; drops everything after it.
+        self.retain_upcoming(|_| false);
+    }
+
     async fn top_up_radio(&self) {
         self.fill_radio(false).await
     }

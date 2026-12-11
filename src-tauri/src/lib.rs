@@ -97,6 +97,12 @@ async fn play_radio(app: State<'_, App>, track: Track) -> Res<()> {
     app.engine.play_radio(vec![track]).await.map_err(err)
 }
 
+/// Stop a radio the user started; the song playing goes on.
+#[tauri::command]
+fn stop_radio(app: State<'_, App>) {
+    app.engine.stop_radio();
+}
+
 /// Keep the current song playing and follow it with its radio.
 #[tauri::command]
 async fn radio_from_current(app: State<'_, App>) -> Res<()> {
@@ -927,6 +933,7 @@ pub fn run() {
             play,
             play_radio,
             radio_from_current,
+            stop_radio,
             next,
             previous,
             jump,

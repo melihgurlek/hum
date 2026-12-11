@@ -311,7 +311,8 @@
               {:else}<div class="album">{t.album}</div>{/if}
             {/if}
           </div>
-          <button class="heart" aria-label="Start radio: songs like this one" title="Start radio" onclick={radioFromHere}>
+          <button class="heart radio" class:on={player.radioOn} aria-pressed={player.radioOn}
+            aria-label={player.radioOn ? 'Stop the radio' : 'Start radio: songs like this one'} title={player.radioOn ? 'Radio on. Tap to stop' : 'Start radio'} onclick={radioFromHere}>
             <Icon name="radio" size={24} />
           </button>
           <button class="heart" class:on={player.liked} aria-pressed={player.liked}
@@ -488,6 +489,12 @@
   }
   .heart.on {
     color: var(--np-text);
+  }
+  /* A radio playing: lit like the song playing in Up next, so it reads as a switch that's on. */
+  .heart.radio.on {
+    color: var(--accent, var(--np-text));
+    background: color-mix(in srgb, var(--accent, var(--np-text)) 16%, transparent);
+    border-radius: 999px;
   }
   h1 {
     font-size: 30px;
@@ -874,6 +881,8 @@
     border-radius: 999px;
     font-weight: 600;
     color: var(--np-muted);
+    /* With the sheet's slide, not before it. */
+    transition: background 0.28s, color 0.28s;
   }
   .tabs button.sel {
     background: var(--np-text);

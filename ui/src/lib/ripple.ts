@@ -14,6 +14,7 @@ const SELECTOR = 'button, a[href], [role="button"], summary, label:has(input)'
 const SLOP = 10 // px of finger travel that makes it a scroll, not a press
 
 interface Live {
+  el: HTMLElement
   clip: HTMLElement
   dot: HTMLElement
   x: number
@@ -66,6 +67,22 @@ function release(fast = false) {
     r.dot.style.opacity = '0'
     setTimeout(() => r.clip.remove(), 300)
   }, wait)
+}
+
+/** Keep the ripple on its control while it lives: a sheet sliding up or the keyboard closing
+ * moves the control, and a ripple left where it was looked like a stuck gray bar. */
+function follow(el: HTMLElement, clip: HTMLElement) {
+  const step = () => {
+    if (!clip.isConnected) return
+    if (!el.isConnected) return clip.remove()
+    const b = el.getBoundingClientRect()
+    clip.style.left = `${b.left}px`
+    clip.style.top = `${b.top}px`
+    clip.style.width = `${b.width}px`
+    clip.style.height = `${b.height}px`
+    requestAnimationFrame(step)
+  }
+  requestAnimationFrame(step)
 }
 
 function down(e: PointerEvent) {
@@ -124,8 +141,9 @@ function show(hit: HTMLElement, el: HTMLElement, at: { x: number; y: number }) {
   })
   clip.append(dot)
   layer.append(clip)
-  live = { clip, dot, x: at.x, y: at.y, born: performance.now() }
+  live = { el, clip, dot, x: at.x, y: at.y, born: performance.now() }
   requestAnimationFrame(() => (dot.style.transform = 'scale(1)'))
+  follow(el, clip)
 }
 
 let downAt = { x: 0, y: 0 }

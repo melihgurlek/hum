@@ -68,6 +68,7 @@ export const api = {
   play: (tracks: Track[], index: number) => invoke<void>('play', { tracks, index }),
   playRadio: (track: Track) => invoke<void>('play_radio', { track }),
   radioFromCurrent: () => invoke<void>('radio_from_current'),
+  stopRadio: () => invoke<void>('stop_radio'),
   next: () => invoke<void>('next'),
   previous: () => invoke<void>('previous'),
   jump: (index: number) => invoke<void>('jump', { index }),
