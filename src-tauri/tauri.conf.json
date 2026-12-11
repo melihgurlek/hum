@@ -40,7 +40,10 @@
     },
     "linux": {
       "rpm": {
-        "depends": ["mpv-libs"]
+        "depends": ["mpv-libs"],
+        "files": {
+          "/usr/share/metainfo/com.melihgurlek.hum.metainfo.xml": "linux/com.melihgurlek.hum.metainfo.xml"
+        }
       }
     }
   }

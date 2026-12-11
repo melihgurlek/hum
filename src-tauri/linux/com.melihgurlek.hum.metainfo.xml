@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- What app stores (KDE Discover, GNOME Software) show for hum: name, icon, summary. -->
+<component type="desktop-application">
+  <id>com.melihgurlek.hum</id>
+  <name>hum</name>
+  <summary>Lightweight YouTube Music player</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <developer id="io.github.melihgurlek">
+    <name>Melih Gürlek</name>
+  </developer>
+  <description>
+    <p>Search YouTube Music and play any song, album or artist, with no ads and no account needed.
+    Sign in to sync your likes and playlists. Radio, synced lyrics, offline replays and downloads.</p>
+  </description>
+  <launchable type="desktop-id">hum.desktop</launchable>
+  <icon type="stock">hum</icon>
+  <url type="homepage">https://github.com/melihgurlek/hum</url>
+  <url type="bugtracker">https://github.com/melihgurlek/hum/issues</url>
+  <categories>
+    <category>Audio</category>
+    <category>Player</category>
+  </categories>
+  <content_rating type="oars-1.1"/>
+</component>
