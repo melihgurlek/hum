@@ -2,7 +2,8 @@ name: Windows build
 
 # Private repo: Windows minutes count double against the free 2,000/month, so PRs build only
 # when they touch something that can break Windows. UI-only and docs changes skip it. Pushes to
-# main build the installer artifact, so they run for anything that ships, but not for docs.
+# main run for anything that ships, but not for docs. Only a version tag or a manual run makes
+# the installer; it was ~3 of a main push's ~13 minutes, and nobody used that artifact.
 on:
   push:
     branches: [main]
@@ -81,14 +82,16 @@ jobs:
         run: npm ci
         working-directory: ui
 
-      # PRs only need "does it build and start"; the installer is made on main (and on demand).
+      # PRs and main pushes only need "does it build and start"; the installer is made for a
+      # version tag (the release) or on demand. Same build settings either way, so the cache a
+      # main push leaves is the one a release build restores.
       - name: Build
         shell: pwsh
         run: |
-          if ('${{ github.event_name }}' -eq 'pull_request') {
-            ui/node_modules/.bin/tauri.cmd build --no-bundle
-          } else {
+          if ('${{ startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' }}' -eq 'true') {
             ui/node_modules/.bin/tauri.cmd build
+          } else {
+            ui/node_modules/.bin/tauri.cmd build --no-bundle
           }
 
       # The runner can't hear anything, so: does the app start, load mpv and the webview, and
@@ -118,7 +121,7 @@ jobs:
           if ($text -notmatch 'source warm') { throw "the engine never started (no 'source warm' line)" }
 
       - uses: actions/upload-artifact@v4
-        if: github.event_name != 'pull_request'
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         with:
           name: hum-windows-x64
           path: |
