@@ -123,6 +123,7 @@ export const api = {
   removeAllDownloads: () => invoke<void>('remove_all_downloads'),
   setMeteredDownloads: (on: boolean) => invoke<void>('set_metered_downloads', { on }),
   dataUsed: () => invoke<{ month: number; total: number; auto_low: boolean }>('data_used'),
+  reportProblem: () => invoke<void>('report_problem'),
   coverPalette: (url: string) => invoke<Palette>('cover_palette', { url }),
   account: () => invoke<Profile | null>('account'),
   signIn: () => invoke<void>('sign_in'),

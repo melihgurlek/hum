@@ -628,6 +628,56 @@ fn ui_log(message: String) {
     log::warn!(target: "ui", "{message}");
 }
 
+const ISSUES: &str = "https://github.com/melihgurlek/hum/issues/new";
+
+/// What a report carries: the version, the system, and the end of the log, with the home folder
+/// hidden. Nothing is sent; the person reads it on GitHub and decides.
+fn report_text(log: Option<&str>, home: Option<&str>) -> String {
+    let Some(log) = log else {
+        return report_body("(the log file could not be read)");
+    };
+    // Warnings and errors, plus the last few lines of anything for context. The info lines
+    // alone (timings, video ids) would crowd out the line that matters.
+    let lines: Vec<&str> = log.lines().collect();
+    let recent = lines.len().saturating_sub(10);
+    let mut tail = lines
+        .iter()
+        .enumerate()
+        .filter(|(i, l)| *i >= recent || l.contains("][WARN]") || l.contains("][ERROR]"))
+        .map(|(_, l)| *l)
+        .collect::<Vec<_>>()
+        .join("\n");
+    if let Some(home) = home.filter(|h| h.len() > 1) {
+        tail = tail.replace(home, "~");
+    }
+    // The address bar holds about 8 kB, and each character can cost three.
+    let start = tail.len().saturating_sub(2400);
+    let start = (start..=tail.len()).find(|i| tail.is_char_boundary(*i)).unwrap_or(tail.len());
+    report_body(&tail[start..])
+}
+
+fn report_body(tail: &str) -> String {
+    format!(
+        "hum {} on {} {}\n\nWhat happened:\n\n\nEnd of the log:\n```\n{}\n```\n",
+        env!("CARGO_PKG_VERSION"),
+        std::env::consts::OS,
+        std::env::consts::ARCH,
+        tail
+    )
+}
+
+/// Opens a prefilled GitHub issue in the browser.
+#[tauri::command]
+fn report_problem(app: tauri::AppHandle) -> Res<()> {
+    use tauri_plugin_opener::OpenerExt;
+    let log = app.path().app_log_dir().ok().and_then(|d| std::fs::read_to_string(d.join("hum.log")).ok());
+    let home = app.path().home_dir().ok().map(|h| h.to_string_lossy().into_owned());
+    let body = report_text(log.as_deref(), home.as_deref());
+    let enc = |s: &str| s.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-._~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect::<String>();
+    let url = format!("{ISSUES}?title={}&body={}", enc("Problem: "), enc(&body));
+    app.opener().open_url(url, None::<&str>).map_err(err)
+}
+
 /// Cover art goes through Rust: cached on disk (no data spent twice, works offline) and fetched
 /// by reqwest, since WebKitGTK's own network stack failed to load googleusercontent images.
 /// The page asks for `img://localhost/<percent-encoded original URL>`.
@@ -709,9 +759,24 @@ fn percent_decode(s: &str) -> Result<String, ()> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // A crash goes to the log before the app dies, so a report can carry it.
+    let default_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        log::error!("panic: {info}");
+        log::logger().flush();
+        default_hook(info);
+    }));
     tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
         .plugin(
             tauri_plugin_log::Builder::default()
+                .clear_targets()
+                .target(tauri_plugin_log::Target::new(tauri_plugin_log::TargetKind::Stdout))
+                // A fixed name, so a report finds the file on every platform.
+                .target(tauri_plugin_log::Target::new(tauri_plugin_log::TargetKind::LogDir { file_name: Some("hum".into()) }))
+                // Also sets the dated, levelled line format; mobile's default is only "[target] msg",
+                // which leaves a report without times and without the warnings it picks out.
+                .timezone_strategy(tauri_plugin_log::TimezoneStrategy::UseUtc)
                 .level(log::LevelFilter::Info)
                 .build(),
         )
@@ -870,8 +935,40 @@ pub fn run() {
             sync_playlist,
             sign_in,
             sign_out,
-            ui_log
+            ui_log,
+            report_problem
         ])
         .run(tauri::generate_context!())
         .expect("error while running hum");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::report_text;
+
+    #[test]
+    fn report_ends_with_the_log_and_hides_home() {
+        let log = "[a][INFO] fine\n[b][WARN] failed at /home/x/hum.db\n[c][ERROR] panic: boom\n";
+        let t = report_text(Some(log), Some("/home/x"));
+        assert!(t.contains("[INFO] fine") && t.contains("[WARN] failed at ~/hum.db") && t.contains("[ERROR] panic: boom"));
+        assert!(!t.contains("/home/x"));
+        assert!(report_text(None, None).contains("could not be read"));
+    }
+
+    #[test]
+    fn report_keeps_old_warnings_but_only_recent_info() {
+        let mut log = String::from("[a][INFO] old info\n[a][WARN] old warning\n");
+        for i in 0..20 {
+            log.push_str(&format!("[b][INFO] line {i}\n"));
+        }
+        let t = report_text(Some(&log), None);
+        assert!(t.contains("old warning") && t.contains("line 19") && t.contains("line 10"));
+        assert!(!t.contains("old info") && !t.contains("line 9\n"));
+    }
+
+    #[test]
+    fn report_stays_short() {
+        let log = "[a][WARN] é".repeat(2000);
+        assert!(report_text(Some(&log), None).len() < 3000);
+    }
 }
