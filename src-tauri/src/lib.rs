@@ -679,6 +679,72 @@ fn ui_log(message: String) {
 }
 
 const ISSUES: &str = "https://github.com/melihgurlek/hum/issues/new";
+const REPO: &str = "https://github.com/melihgurlek/hum/";
+
+/// A newer release than this one, and where this platform gets it.
+#[derive(serde::Serialize)]
+struct Update {
+    version: String,
+    url: String,
+}
+
+/// "v0.2.0" or "0.2.0" as numbers, to compare versions.
+fn version(s: &str) -> Option<(u64, u64, u64)> {
+    let mut it = s.trim_start_matches('v').split('.').map(|p| p.parse::<u64>().ok());
+    Some((it.next()??, it.next()??, it.next()??))
+}
+
+/// Asks GitHub for the latest release (one request; the app calls it at most once a day). Sends
+/// nothing about the person. None when this is the latest, or GitHub can't be reached.
+#[tauri::command]
+async fn update_available(app: State<'_, App>) -> Res<Option<Update>> {
+    #[derive(serde::Deserialize)]
+    struct Asset {
+        name: String,
+        browser_download_url: String,
+    }
+    #[derive(serde::Deserialize)]
+    struct Release {
+        tag_name: String,
+        html_url: String,
+        assets: Vec<Asset>,
+    }
+    let r: Release = app
+        .http
+        .get("https://api.github.com/repos/melihgurlek/hum/releases/latest")
+        .header("User-Agent", "hum")
+        .header("Accept", "application/vnd.github+json")
+        .send()
+        .await
+        .map_err(err)?
+        .error_for_status()
+        .map_err(err)?
+        .json()
+        .await
+        .map_err(err)?;
+    let (Some(latest), Some(this)) = (version(&r.tag_name), version(env!("CARGO_PKG_VERSION"))) else {
+        return Ok(None);
+    };
+    if latest <= this {
+        return Ok(None);
+    }
+    // The file itself where one fits this platform; Fedora gets the page (dnf installs it).
+    let suffix = if cfg!(target_os = "android") { Some("-android.apk") } else if cfg!(windows) { Some("-setup.exe") } else { None };
+    let url = suffix
+        .and_then(|s| r.assets.iter().find(|a| a.name.ends_with(s)))
+        .map_or(r.html_url, |a| a.browser_download_url.clone());
+    Ok(Some(Update { version: r.tag_name.trim_start_matches('v').to_string(), url }))
+}
+
+/// Opens a link to hum's own GitHub (an update), and nothing else.
+#[tauri::command]
+fn open_update(app: tauri::AppHandle, url: String) -> Res<()> {
+    use tauri_plugin_opener::OpenerExt;
+    if !url.starts_with(REPO) {
+        return Err("not a hum link".into());
+    }
+    app.opener().open_url(url, None::<&str>).map_err(err)
+}
 
 /// What a report carries: the version, the system, and the end of the log, with the home folder
 /// hidden. Nothing is sent; the person reads it on GitHub and decides.
@@ -934,6 +1000,8 @@ pub fn run() {
             play_radio,
             radio_from_current,
             stop_radio,
+            update_available,
+            open_update,
             next,
             previous,
             jump,
@@ -1022,6 +1090,14 @@ mod tests {
         let t = report_text(Some(&log), None);
         assert!(t.contains("old warning") && t.contains("line 19") && t.contains("line 10"));
         assert!(!t.contains("old info") && !t.contains("line 9\n"));
+    }
+
+    #[test]
+    fn versions_compare_as_numbers() {
+        use super::version;
+        assert!(version("v0.10.0") > version("0.9.3"));
+        assert_eq!(version("v1.2.3"), Some((1, 2, 3)));
+        assert_eq!(version("v1.2"), None);
     }
 
     #[test]
