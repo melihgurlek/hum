@@ -11,7 +11,7 @@ log = "0.4"
 serde = { version = "1", features = ["derive"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "fs", "io-util"] }
 # Fork of sonorahq/ytmusic-rs: upstream plus our fixes, offered back as PRs.
-ytmusic = { git = "https://github.com/melihgurlek/ytmusic-rs", rev = "89b9ea9" }
+ytmusic = { git = "https://github.com/melihgurlek/ytmusic-rs", rev = "fb64cdd" }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 rusqlite = { version = "0.42", features = ["bundled"] }
