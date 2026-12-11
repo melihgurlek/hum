@@ -16,7 +16,7 @@ async fn main() -> anyhow::Result<()> {
         while let Ok(u) = rx.recv().await {
             match u {
                 Update::Position { .. } => {}
-                Update::Queue { tracks, index } => println!("queue: {} tracks, at {index}", tracks.len()),
+                Update::Queue { tracks, index, .. } => println!("queue: {} tracks, at {index}", tracks.len()),
                 other => println!("{other:?}"),
             }
         }
