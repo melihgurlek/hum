@@ -50,7 +50,7 @@ export interface Palette { dominant: Rgb; vivid: Rgb }
 
 export type Update =
   | { type: 'now_playing'; track: Track; index: number; position: number }
-  | { type: 'queue'; tracks: Track[]; index: number }
+  | { type: 'queue'; tracks: Track[]; index: number; radio: Record<string, string> }
   | { type: 'position'; secs: number }
   | { type: 'duration'; secs: number }
   | { type: 'paused'; paused: boolean }
@@ -68,6 +68,7 @@ export const api = {
   play: (tracks: Track[], index: number) => invoke<void>('play', { tracks, index }),
   playRadio: (track: Track) => invoke<void>('play_radio', { track }),
   radioFromCurrent: () => invoke<void>('radio_from_current'),
+  stopRadio: () => invoke<void>('stop_radio'),
   next: () => invoke<void>('next'),
   previous: () => invoke<void>('previous'),
   jump: (index: number) => invoke<void>('jump', { index }),

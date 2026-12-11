@@ -2,7 +2,7 @@
   import { api, artistLine, artistLinks, fmtTime, img, type TrackNote } from '../api'
   import { cubicOut } from 'svelte/easing'
   import { flip } from 'svelte/animate'
-  import { closeNowPlaying, layout, player, ui, setAutoplay, setNpSheet, toggleLike, reason, openAddMenu, openAlbum, prefetchOnHover } from '../state.svelte'
+  import { closeNowPlaying, layout, player, ui, setAutoplay, setNpSheet, toggleLike, reason, openAddMenu, radioFromHere, openAlbum, prefetchOnHover } from '../state.svelte'
   import ArtistLinks from '../components/ArtistLinks.svelte'
   import Icon from '../components/Icon.svelte'
   import Progress from '../components/Progress.svelte'
@@ -25,8 +25,16 @@
   // your finger.
   const rows = $derived.by(() => {
     const from = Math.max(0, player.index - 50)
-    return player.queue.slice(from, player.index + 51).map((t, i) => ({ t, at: from + i }))
+    // `head`: the song a run of upcoming autoplay songs is like, on the first song of the run.
+    return player.queue.slice(from, player.index + 51).map((t, i, list) => {
+      const at = from + i
+      const seed = at > player.index ? player.radio[t.id] : undefined
+      const prev = at - 1 > player.index ? player.radio[list[i - 1]?.id] : undefined
+      return { t, at, head: seed && seed !== prev ? seed : null }
+    })
   })
+  /** Where the song playing came from: autoplay, else what was picked to play. */
+  const playingFrom = $derived((player.current && player.radio[player.current.id] && `Autoplay: songs like ${player.radio[player.current.id]}`) || player.from || 'Your queue')
   let queueEl = $state<HTMLElement>()
   let tapped: string | undefined
   function tapRow(at: number) {
@@ -276,7 +284,7 @@
   <header>
     <button class="round" onclick={close} aria-label="Close now playing"><Icon name="chevronDown" /></button>
     <div class="from">
-      <span class="from-l">Playing from</span> <strong>{ui.autoplay ? 'Autoplay radio' : 'Your queue'}</strong>
+      <span class="from-l">Playing from</span> <strong class="ellipsis">{playingFrom}</strong>
     </div>
     <span class="spacer"></span>
     <!-- Phone: the player bar is hidden here, so its sleep timer moves up here. -->
@@ -303,6 +311,10 @@
               {:else}<div class="album">{t.album}</div>{/if}
             {/if}
           </div>
+          <button class="heart radio" class:on={player.radioOn} aria-pressed={player.radioOn}
+            aria-label={player.radioOn ? 'Stop the radio' : 'Start radio: songs like this one'} title={player.radioOn ? 'Radio on. Tap to stop' : 'Start radio'} onclick={radioFromHere}>
+            <Icon name="radio" size={24} />
+          </button>
           <button class="heart" class:on={player.liked} aria-pressed={player.liked}
             aria-label={player.liked ? 'Remove from Liked songs' : 'Add to Liked songs'} onclick={toggleLike}>
             <Icon name={player.liked ? 'heart' : 'heartOutline'} size={24} />
@@ -353,7 +365,9 @@
             <input class="switch" type="checkbox" checked={ui.autoplay} onchange={(e) => setAutoplay(e.currentTarget.checked)} />
           </label>
           <div class="queue scroll" bind:this={queueEl}>
-            {#each rows as { t: q, at } (q.id)}
+            {#each rows as { t: q, at, head } (q.id)}
+              <div class="qitem" animate:flip={{ duration: 260 * motion, easing: cubicOut }}>
+              {#if head}<p class="qhead">Autoplay: songs like {head}<span>Added because autoplay is on. Turn it off to stop when your queue ends.</span></p>{/if}
               <button
                 class="qrow"
                 class:now={at === player.index}
@@ -361,13 +375,13 @@
                 aria-current={at === player.index ? 'true' : undefined}
                 use:prefetchOnHover={q.id}
                 onclick={() => tapRow(at)}
-                animate:flip={{ duration: 260 * motion, easing: cubicOut }}
               >
                 {#if q.thumb}<img class="qart" src={img(q.thumb)} alt="" loading="lazy" />{:else}<div class="qart"></div>{/if}
                 <span class="qtext"><span class="ellipsis qt">{q.title}</span><span class="ellipsis qs">{artistLine(q)}</span></span>
                 <span class="why">{at === player.index ? 'Playing' : at > player.index ? why(q.id) : ''}</span>
                 <span class="qd">{fmtTime(q.duration)}</span>
               </button>
+              </div>
             {/each}
             {#if player.index + 1 >= player.queue.length}
               <p class="empty">
@@ -475,6 +489,12 @@
   }
   .heart.on {
     color: var(--np-text);
+  }
+  /* A radio playing: lit like the song playing in Up next, so it reads as a switch that's on. */
+  .heart.radio.on {
+    color: var(--accent, var(--np-text));
+    background: color-mix(in srgb, var(--accent, var(--np-text)) 16%, transparent);
+    border-radius: 999px;
   }
   h1 {
     font-size: 30px;
@@ -719,6 +739,10 @@
     .meta .heart + .heart {
       margin-left: -12px;
     }
+    /* Not after the radio button: its lit background would touch the heart. */
+    .meta .heart.radio + .heart {
+      margin-left: 4px;
+    }
     .controls {
       gap: 0;
       justify-content: space-between;
@@ -861,6 +885,8 @@
     border-radius: 999px;
     font-weight: 600;
     color: var(--np-muted);
+    /* With the sheet's slide, not before it. */
+    transition: background 0.28s, color 0.28s;
   }
   .tabs button.sel {
     background: var(--np-text);
@@ -885,6 +911,23 @@
     flex-direction: column;
     gap: 2px;
   }
+  .qitem {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  /* Over the first song autoplay added: says where the rest of Up next comes from. */
+  .qhead {
+    margin: 14px 8px 4px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--np-text);
+  }
+  .qhead span {
+    display: block;
+    font-weight: 400;
+    color: var(--np-muted);
+  }
   .qrow {
     display: flex;
     align-items: center;
@@ -894,8 +937,10 @@
     text-align: left;
     min-height: 52px;
   }
-  .qrow:hover {
-    background: color-mix(in srgb, var(--np-text) 8%, transparent);
+  @media (hover: hover) {
+    .qrow:hover {
+      background: color-mix(in srgb, var(--np-text) 8%, transparent);
+    }
   }
   .qrow {
     transition: background 0.25s, opacity 0.25s;

@@ -33,8 +33,8 @@
   function playTop(i: number) {
     if (!artist) return
     const j = songs?.findIndex((t) => t.id === artist!.top[i].id) ?? -1
-    if (songs && j >= 0) playList(songs, j)
-    else playList(artist.top, i)
+    if (songs && j >= 0) playList(songs, j, artist.name)
+    else playList(artist.top, i, artist.name)
   }
 </script>
 
@@ -191,9 +191,11 @@
     color: var(--muted);
     padding: 0 14px;
   }
-  .secondary:hover:not(:disabled) {
-    color: var(--text);
-    background: var(--raised);
+  @media (hover: hover) {
+    .secondary:hover:not(:disabled) {
+      color: var(--text);
+      background: var(--raised);
+    }
   }
   .fit {
     align-self: flex-start;

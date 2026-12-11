@@ -51,7 +51,8 @@ const DATA_FLUSH_BYTES: u64 = 1 << 20;
 pub enum Update {
     /// `position`: where it starts, in seconds (a resumed song doesn't start at 0).
     NowPlaying { track: Track, index: usize, position: f64 },
-    Queue { tracks: Vec<Track>, index: usize },
+    /// `radio`: the songs radio added, each with the title of the song it was radio for.
+    Queue { tracks: Vec<Track>, index: usize, radio: HashMap<String, String> },
     Position { secs: f64 },
     Duration { secs: f64 },
     Paused { paused: bool },
@@ -97,6 +98,11 @@ struct State {
     next_loaded: Option<String>,
     /// Radio already fetched for this seed.
     radio_seed: Option<String>,
+    /// The queue is a radio the user started: it keeps filling whether or not autoplay is on.
+    radio_started: bool,
+    /// Songs autoplay added since the last play, each with the title of the song it was radio
+    /// for, so Now Playing can say where they came from and turning autoplay off can drop them.
+    radio_of: HashMap<String, String>,
     position: f64,
     retried: Option<String>,
     /// Songs skipped for errors since one last started: a run of them stops playback.
@@ -329,6 +335,8 @@ impl Engine {
                 next_loaded: None,
                 resume_at: None,
                 radio_seed: None,
+                radio_started: false,
+                radio_of: HashMap::new(),
                 position: 0.0,
                 retried: None,
                 skipped: 0,
@@ -657,7 +665,10 @@ impl Engine {
             }
         };
         let Ok(bytes) = serde_json::to_vec(&s) else { return };
-        // Whole or not at all: a kill mid-write leaves the last good copy.
+        // Whole or not at all: a kill mid-write leaves the last good copy. One save at a time:
+        // two at once share the .part file, and the second rename finds it gone.
+        static SAVING: Mutex<()> = Mutex::new(());
+        let _one = SAVING.lock().unwrap();
         let tmp = path.with_extension("json.part");
         if let Err(e) = std::fs::write(&tmp, bytes).and_then(|_| std::fs::rename(&tmp, &path)) {
             log::warn!("saving the queue: {e}");
@@ -728,7 +739,17 @@ impl Engine {
     }
 
     pub fn set_autoplay(&self, on: bool) {
-        let was = std::mem::replace(&mut self.0.state.lock().unwrap().autoplay, on);
+        let mut st = self.0.state.lock().unwrap();
+        let was = std::mem::replace(&mut st.autoplay, on);
+        // Turned off: the songs autoplay added go, so the queue ends where the user's did.
+        if was && !on && !st.radio_of.is_empty() {
+            let added = std::mem::take(&mut st.radio_of);
+            st.radio_seed = None;
+            drop(st);
+            self.retain_upcoming(|t| !added.contains_key(&t.id));
+            return;
+        }
+        drop(st);
         // Turned on mid-song: fetch the radio now, not at the next song (with the queue at its
         // end there may be no next song to wait for).
         if on && !was {
@@ -760,7 +781,7 @@ impl Engine {
             }
             (st.queue.clone(), st.index)
         };
-        self.emit(Update::Queue { tracks, index });
+        self.emit_queue(tracks, index);
         let e = self.clone();
         self.0.rt.spawn(async move { e.prefetch_next().await });
     }
@@ -861,6 +882,15 @@ impl Engine {
 
     /// Replace the queue with `tracks` and play `start`.
     pub async fn play(&self, tracks: Vec<Track>, start: usize) -> Result<()> {
+        self.play_as(tracks, start, false).await
+    }
+
+    /// Play a radio (a song's, or an artist's mix): it goes on without end, autoplay or not.
+    pub async fn play_radio(&self, tracks: Vec<Track>) -> Result<()> {
+        self.play_as(tracks, 0, true).await
+    }
+
+    async fn play_as(&self, tracks: Vec<Track>, start: usize, radio: bool) -> Result<()> {
         if tracks.is_empty() {
             return Ok(());
         }
@@ -868,6 +898,8 @@ impl Engine {
         {
             let mut st = self.0.state.lock().unwrap();
             st.radio_seed = None;
+            st.radio_started = radio;
+            st.radio_of.clear();
             st.next_loaded = None;
             st.unshuffled = None;
             if st.shuffle {
@@ -887,7 +919,7 @@ impl Engine {
         }
         if self.0.state.lock().unwrap().shuffle {
             let (tracks, index) = self.queue();
-            self.emit(Update::Queue { tracks, index });
+            self.emit_queue(tracks, index);
         }
         self.play_index(start).await
     }
@@ -909,6 +941,8 @@ impl Engine {
         st.position = position;
         st.resume_at = Some(position);
         st.radio_seed = None;
+        st.radio_started = false;
+        st.radio_of.clear();
         st.next_loaded = None;
         drop(st);
         self.save_session(true);
@@ -1023,6 +1057,8 @@ impl Engine {
             let keep = (st.index + 1).min(st.queue.len());
             st.queue.truncate(keep);
             st.radio_seed = None;
+            st.radio_started = true;
+            st.radio_of.clear();
             st.unshuffled = None;
             st.repeat_queued = false;
             if st.next_loaded.take().is_some() {
@@ -1030,9 +1066,24 @@ impl Engine {
             }
             (st.queue.clone(), st.index)
         };
-        self.emit(Update::Queue { tracks, index });
+        self.emit_queue(tracks, index);
         self.fill_radio(true).await;
         self.prefetch_next().await;
+    }
+
+    /// Stop a radio the user started: the song playing stays, the radio's songs after it go.
+    /// Autoplay, when on, then goes on from it as after any queue.
+    pub fn stop_radio(&self) {
+        {
+            let mut st = self.0.state.lock().unwrap();
+            if !st.radio_started {
+                return;
+            }
+            st.radio_started = false;
+            st.radio_seed = None;
+        }
+        // Keeps what has played and the song playing; drops everything after it.
+        self.retain_upcoming(|_| false);
     }
 
     async fn top_up_radio(&self) {
@@ -1046,7 +1097,8 @@ impl Engine {
             let st = self.0.state.lock().unwrap();
             let remaining = st.queue.len().saturating_sub(st.index + 1);
             let current = st.queue.get(st.index).map(|t| t.id.clone());
-            if (!force && (!st.autoplay || remaining >= RADIO_LOOKAHEAD)) || current == st.radio_seed {
+            let wanted = st.autoplay || st.radio_started;
+            if (!force && (!wanted || remaining >= RADIO_LOOKAHEAD)) || current == st.radio_seed {
                 return;
             }
             current
@@ -1060,16 +1112,22 @@ impl Engine {
             Ok(tracks) => {
                 let snapshot = {
                     let mut st = self.0.state.lock().unwrap();
-                    st.radio_seed = Some(seed);
+                    st.radio_seed = Some(seed.clone());
                     let known: std::collections::HashSet<String> =
                         st.queue.iter().map(|t| t.id.clone()).collect();
-                    st.queue
-                        .extend(tracks.into_iter().filter(|t| !known.contains(&t.id)));
+                    let added: Vec<Track> = tracks.into_iter().filter(|t| !known.contains(&t.id)).collect();
+                    if !st.radio_started {
+                        let of = st.queue.iter().find(|t| t.id == seed).map(|t| t.title.clone()).unwrap_or_default();
+                        for t in &added {
+                            st.radio_of.insert(t.id.clone(), of.clone());
+                        }
+                    }
+                    st.queue.extend(added);
                     (st.queue.clone(), st.index)
                 };
-                self.emit(Update::Queue { tracks: snapshot.0, index: snapshot.1 });
+                self.emit_queue(snapshot.0, snapshot.1);
             }
-            Err(e) => log::warn!("radio for {seed}: {e}"),
+            Err(e) => log::warn!("radio for {seed}: {e:#}"),
         }
     }
 
@@ -1094,7 +1152,7 @@ impl Engine {
                     self.0.player.send(Command::SetNext(s));
                 }
             }
-            Err(e) => log::warn!("prefetch {}: {e}", next.id),
+            Err(e) => log::warn!("prefetch {}: {e:#}", next.id),
         }
     }
 
@@ -1114,7 +1172,7 @@ impl Engine {
             }
             (st.queue.clone(), st.index)
         };
-        self.emit(Update::Queue { tracks, index });
+        self.emit_queue(tracks, index);
         let e = self.clone();
         self.0.rt.spawn(async move {
             e.top_up_radio().await;
@@ -1191,6 +1249,11 @@ impl Engine {
         self.0.player.send(Command::Volume(v));
     }
 
+    fn emit_queue(&self, tracks: Vec<Track>, index: usize) {
+        let radio = self.0.state.lock().unwrap().radio_of.clone();
+        self.emit(Update::Queue { tracks, index, radio });
+    }
+
     pub fn queue(&self) -> (Vec<Track>, usize) {
         let st = self.0.state.lock().unwrap();
         (st.queue.clone(), st.index)
@@ -1250,8 +1313,12 @@ impl Engine {
                         let st = self.0.state.lock().unwrap();
                         st.upcoming().filter(|_| st.requested_at.is_none())
                     };
-                    if let Some(i) = upcoming {
-                        let _ = self.play_index(i).await;
+                    match upcoming {
+                        Some(i) => {
+                            let _ = self.play_index(i).await;
+                        }
+                        // The queue ran out: show Play, not Pause.
+                        None => self.emit(Update::Paused { paused: true }),
                     }
                 }
                 PlayerEvent::Network { metered } => {
@@ -1546,6 +1613,8 @@ mod tests {
             play_seq: 0,
             next_loaded: None,
             radio_seed: None,
+            radio_started: false,
+            radio_of: HashMap::new(),
             position: 0.0,
             retried: None,
             skipped: 0,
@@ -1595,6 +1664,8 @@ mod tests {
             play_seq: 0,
             next_loaded: None,
             radio_seed: None,
+            radio_started: false,
+            radio_of: HashMap::new(),
             position: 0.0,
             retried: None,
             skipped: 0,

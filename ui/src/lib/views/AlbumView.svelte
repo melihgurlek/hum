@@ -42,10 +42,10 @@
           {album.tracks.length} {album.tracks.length === 1 ? 'song' : 'songs'}{totalMin ? `, about ${totalMin} min` : ''}
         </p>
         <div class="actions">
-          <button class="primary" disabled={!album.tracks.length} use:prefetchOnHover={album.tracks[0]?.id} onclick={() => album && playList(album.tracks, 0)}>
+          <button class="primary" disabled={!album.tracks.length} use:prefetchOnHover={album.tracks[0]?.id} onclick={() => album && playList(album.tracks, 0, album.title)}>
             <Icon name="play" size={16} /><span class="trim">Play</span>
           </button>
-          <button class="secondary" disabled={!album.tracks.length} onclick={() => album && playList(shuffled(album.tracks), 0)}>
+          <button class="secondary" disabled={!album.tracks.length} onclick={() => album && playList(shuffled(album.tracks), 0, album.title)}>
             <Icon name="shuffle" size={16} /><span class="trim">Shuffle</span>
           </button>
           <button class="icon-btn" aria-label="Add all songs to a playlist" title="Add to playlist" disabled={!album.tracks.length}
@@ -59,7 +59,7 @@
     <div class="list">
       {#each album.tracks as t, i (t.id)}
         <TrackRow track={t} number={i + 1} detail={t.artists.join(', ') === albumArtists ? '' : undefined}
-          onplay={() => album && playList(album.tracks, i)} />
+          onplay={() => album && playList(album.tracks, i, album.title)} />
       {/each}
     </div>
   {:else if failed}
@@ -168,9 +168,11 @@
     color: var(--muted);
     padding: 0 14px;
   }
-  .secondary:hover:not(:disabled) {
-    color: var(--text);
-    background: var(--raised);
+  @media (hover: hover) {
+    .secondary:hover:not(:disabled) {
+      color: var(--text);
+      background: var(--raised);
+    }
   }
   .retry {
     margin-top: 76px;

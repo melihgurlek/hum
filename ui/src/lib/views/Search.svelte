@@ -1,7 +1,7 @@
 <script lang="ts">
   import { api, artistLinks, img, type SearchResults, type Track } from '../api'
   import {
-    forgetPick, openAlbum, openArtist, playAlbum, playArtistRadio, playArtistTop, playRadio,
+    forgetPick, openAlbum, openArtist, playAlbum, playArtistRadio, playArtistTop, playList,
     capSet, recentKey, rememberPick, searchCache, searches, searchFocus, ui, hoverPrefetch, hoverCancel, prefetchOnHover, type Recent,
   } from '../state.svelte'
   import ArtistLinks from '../components/ArtistLinks.svelte'
@@ -82,16 +82,16 @@
   const topSong = $derived(top ? null : (results.songs[0] ?? null))
   const listed = $derived(top ? results.songs : results.songs.slice(1))
 
-  // A song from search plays and then keeps going with songs like it. The other results only
-  // share a word with the query, so they'd make a nonsense queue ("beta" → an unrelated song).
+  // A song from search plays alone; autoplay, when on, keeps going with songs like it. The
+  // other results only share a word with the query, so they'd make a nonsense queue.
   function playSong(t: Track) {
     rememberPick({ kind: 'song', track: t })
-    playRadio(t)
+    playList([t], 0, 'Search')
   }
 
   function openRecent(r: Recent) {
     rememberPick(r)
-    if (r.kind === 'song') playRadio(r.track)
+    if (r.kind === 'song') playList([r.track], 0, 'Search')
     else if (r.kind === 'artist') openArtist(r.id)
     else openAlbum(r.id)
   }
@@ -348,9 +348,11 @@
     color: var(--muted);
     padding: 0 14px;
   }
-  .secondary:hover:not(:disabled) {
-    color: var(--text);
-    background: var(--raised);
+  @media (hover: hover) {
+    .secondary:hover:not(:disabled) {
+      color: var(--text);
+      background: var(--raised);
+    }
   }
   .rhead {
     display: flex;
@@ -366,8 +368,10 @@
     font-weight: 600;
     min-height: 44px;
   }
-  .link:hover {
-    color: var(--text);
+  @media (hover: hover) {
+    .link:hover {
+      color: var(--text);
+    }
   }
   .rlist {
     display: flex;
@@ -380,9 +384,13 @@
     border-radius: var(--r-md);
     padding-right: 8px;
   }
-  .rrow:hover,
-  .rrow:focus-within {
+  .rrow:has(:focus-visible) {
     background: var(--raised);
+  }
+  @media (hover: hover) {
+    .rrow:hover {
+      background: var(--raised);
+    }
   }
   .ropen {
     flex: 1;
@@ -425,13 +433,17 @@
     color: var(--muted);
     opacity: 0;
   }
-  .rrow:hover .x,
   .x:focus-visible {
     opacity: 1;
   }
-  .x:hover {
-    color: var(--text);
-    background: var(--raised-2);
+  @media (hover: hover) {
+    .rrow:hover .x {
+      opacity: 1;
+    }
+    .x:hover {
+      color: var(--text);
+      background: var(--raised-2);
+    }
   }
   .inline-link {
     display: inline;

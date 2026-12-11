@@ -41,7 +41,9 @@
       top: -10px;
     }
   }
-  .back:hover {
-    background: var(--raised-2);
+  @media (hover: hover) {
+    .back:hover {
+      background: var(--raised-2);
+    }
   }
 </style>

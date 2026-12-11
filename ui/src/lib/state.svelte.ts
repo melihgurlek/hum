@@ -23,6 +23,12 @@ class Player {
   current = $state<Track | null>(null)
   queue = $state<Track[]>([])
   index = $state(0)
+  /** What the user picked to play ("Miracle", "September radio"); null for a restored queue. */
+  from = $state<string | null>(null)
+  /** A radio the user started is playing (Start radio, an artist's Radio, Now Playing's button). */
+  radioOn = $state(false)
+  /** Songs autoplay added, each with the title of the song they're like. */
+  radio = $state<Record<string, string>>({})
   position = $state(0)
   duration = $state(0)
   paused = $state(true)
@@ -275,7 +281,7 @@ export function openAlbum(id: string | null | undefined) {
 export async function playAlbum(id: string, shuffle = false) {
   try {
     const a = await loadAlbum(id)
-    if (a.tracks.length) playList(shuffle ? shuffled(a.tracks) : a.tracks, 0)
+    if (a.tracks.length) playList(shuffle ? shuffled(a.tracks) : a.tracks, 0, a.title)
   } catch (e) {
     showToast(String(e))
   }
@@ -299,11 +305,11 @@ export async function blockArtist(track: Track) {
 }
 
 /** Play a YouTube Music playlist (Home cards have no page of their own). */
-export async function playYtPlaylist(id: string) {
+export async function playYtPlaylist(id: string, name: string | null = null) {
   player.loading = true
   try {
     const tracks = await api.ytPlaylist(id)
-    if (tracks.length) playList(tracks, 0)
+    if (tracks.length) playList(tracks, 0, name)
     else player.loading = false
   } catch (e) {
     player.loading = false
@@ -312,6 +318,9 @@ export async function playYtPlaylist(id: string) {
 }
 
 export async function playArtistRadio(id: string, name: string) {
+  player.from = `${name} radio`
+  player.radioOn = true
+  player.radio = {}
   player.loading = true
   try {
     await api.playArtistRadio(id)
@@ -624,6 +633,7 @@ export async function startListening() {
       case 'queue':
         player.queue = u.tracks
         player.index = u.index
+        player.radio = u.radio
         break
       case 'position':
         player.position = u.secs
@@ -656,8 +666,11 @@ export async function startListening() {
   restoreSession()
 }
 
-/** Start a list playing from `index`, keeping the list as the queue. */
-export async function playList(tracks: Track[], index: number) {
+/** Start a list playing from `index`, keeping the list as the queue. `from` names it in Now Playing. */
+export async function playList(tracks: Track[], index: number, from: string | null = null) {
+  player.from = from
+  player.radioOn = false
+  player.radio = {}
   player.queue = tracks
   player.index = index
   player.current = tracks[index]
@@ -670,12 +683,37 @@ export async function playList(tracks: Track[], index: number) {
 }
 
 export async function playRadio(track: Track) {
+  player.from = `${track.title} radio`
+  player.radioOn = true
+  player.radio = {}
   player.queue = [track]
   player.index = 0
   player.current = track
   player.loading = true
   try {
     await api.playRadio(track)
+  } catch (e) {
+    showToast(String(e))
+  }
+}
+
+/** Keep the song playing and fill Up next with songs like it; on a radio already, stop it. */
+export async function radioFromHere() {
+  const t = player.current
+  if (!t) return
+  if (player.radioOn) {
+    player.radioOn = false
+    player.from = null
+    await api.stopRadio().catch((e) => showToast(String(e)))
+    showToast('Radio off')
+    return
+  }
+  player.radioOn = true
+  player.from = `${t.title} radio`
+  player.radio = {}
+  try {
+    await api.radioFromCurrent()
+    showToast(`Up next: songs like ${t.title}`)
   } catch (e) {
     showToast(String(e))
   }
@@ -824,7 +862,7 @@ export function forgetPick(key: string | null) {
 export async function playArtistTop(id: string) {
   try {
     const a = await loadArtist(id)
-    if (a.top.length) playList(a.top, 0)
+    if (a.top.length) playList(a.top, 0, a.name)
   } catch (e) {
     showToast(String(e))
   }

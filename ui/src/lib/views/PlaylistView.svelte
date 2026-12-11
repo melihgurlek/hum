@@ -133,10 +133,10 @@
           </div>
         {/if}
         <div class="actions">
-          <button class="primary" disabled={!pl.tracks.length} use:prefetchOnHover={pl.tracks[0]?.id} onclick={() => pl && playList(pl.tracks, 0)}>
+          <button class="primary" disabled={!pl.tracks.length} use:prefetchOnHover={pl.tracks[0]?.id} onclick={() => pl && playList(pl.tracks, 0, pl.name)}>
             <Icon name="play" size={16} /><span class="trim">Play</span>
           </button>
-          <button class="secondary" disabled={!pl.tracks.length} onclick={() => playList(shuffled(), 0)}>
+          <button class="secondary" disabled={!pl.tracks.length} onclick={() => pl && playList(shuffled(), 0, pl.name)}>
             <Icon name="shuffle" size={16} /><span class="trim">Shuffle</span>
           </button>
           {#if pl.tracks.length}<DownloadButton target={`playlist:${pl.id}`} compact={layout.phone} />{/if}
@@ -188,7 +188,7 @@
           >
             <span class="grip" aria-hidden="true"><Icon name="grip" size={16} /></span>
             <div class="rowwrap">
-              <TrackRow track={t} onplay={() => pl && playList(pl.tracks, i)}>
+              <TrackRow track={t} onplay={() => pl && playList(pl.tracks, i, pl.name)}>
                 {#snippet actions()}
                   <button class="tool" aria-label={`Remove ${t.title} from this playlist`} title="Remove from playlist" onclick={() => remove(i)}>
                     <Icon name="minus" size={18} />
@@ -274,8 +274,10 @@
     margin-left: -6px;
     border-radius: var(--r-sm);
   }
-  .name:hover {
-    background: var(--raised);
+  @media (hover: hover) {
+    .name:hover {
+      background: var(--raised);
+    }
   }
   .name-input {
     background: var(--surface);
@@ -337,9 +339,11 @@
     color: var(--muted);
     padding: 0 14px;
   }
-  .secondary:hover:not(:disabled) {
-    color: var(--text);
-    background: var(--raised);
+  @media (hover: hover) {
+    .secondary:hover:not(:disabled) {
+      color: var(--text);
+      background: var(--raised);
+    }
   }
   .danger {
     background: #c43c3c;
@@ -378,8 +382,10 @@
     padding: 0 2px;
     display: flex;
   }
-  .drag:hover .grip {
-    opacity: 1;
+  @media (hover: hover) {
+    .drag:hover .grip {
+      opacity: 1;
+    }
   }
   .rowwrap {
     flex: 1;

@@ -112,8 +112,10 @@
     color: var(--bg);
     background: color-mix(in srgb, var(--bg) 14%, transparent);
   }
-  .copy:hover {
-    background: color-mix(in srgb, var(--bg) 24%, transparent);
+  @media (hover: hover) {
+    .copy:hover {
+      background: color-mix(in srgb, var(--bg) 24%, transparent);
+    }
   }
   .side {
     display: contents;

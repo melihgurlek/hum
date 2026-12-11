@@ -27,6 +27,7 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "category": "Music",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -39,7 +40,10 @@
     },
     "linux": {
       "rpm": {
-        "depends": ["mpv-libs"]
+        "depends": ["mpv-libs"],
+        "files": {
+          "/usr/share/metainfo/com.melihgurlek.hum.metainfo.xml": "linux/com.melihgurlek.hum.metainfo.xml"
+        }
       }
     }
   }

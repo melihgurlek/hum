@@ -96,8 +96,10 @@
     border-radius: var(--r-md);
     font-weight: 600;
   }
-  .menu button:hover {
-    background: color-mix(in srgb, var(--text) 8%, transparent);
+  @media (hover: hover) {
+    .menu button:hover {
+      background: color-mix(in srgb, var(--text) 8%, transparent);
+    }
   }
   .menu .off {
     color: var(--muted);

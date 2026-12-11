@@ -83,7 +83,7 @@ async fn album(app: State<'_, App>, id: String) -> Res<hum_core::source::AlbumPa
 #[tauri::command]
 async fn play_artist_radio(app: State<'_, App>, id: String) -> Res<()> {
     let tracks = app.engine.source().artist_radio(&id).await.map_err(err)?;
-    app.engine.play(tracks, 0).await.map_err(err)
+    app.engine.play_radio(tracks).await.map_err(err)
 }
 
 #[tauri::command]
@@ -91,10 +91,16 @@ async fn play(app: State<'_, App>, tracks: Vec<Track>, index: usize) -> Res<()> 
     app.engine.play(tracks, index).await.map_err(err)
 }
 
-/// Play `track` and keep going with its radio.
+/// Play `track` and keep going with its radio, autoplay or not.
 #[tauri::command]
 async fn play_radio(app: State<'_, App>, track: Track) -> Res<()> {
-    app.engine.play(vec![track], 0).await.map_err(err)
+    app.engine.play_radio(vec![track]).await.map_err(err)
+}
+
+/// Stop a radio the user started; the song playing goes on.
+#[tauri::command]
+fn stop_radio(app: State<'_, App>) {
+    app.engine.stop_radio();
 }
 
 /// Keep the current song playing and follow it with its radio.
@@ -550,70 +556,114 @@ async fn account(app: State<'_, App>) -> Res<Option<Profile>> {
 
 /// Google's sign-in in an incognito window (no IPC: capabilities cover `main` only). When it
 /// lands on YouTube Music signed in, its cookies become the account.
+/// Desktop opens Google in its own window. Android can't: a second window takes over the app's
+/// screen and closing it doesn't give the screen back. There the app's own page goes to Google,
+/// and comes back once signed in (Back returns early).
 #[tauri::command]
 async fn sign_in(handle: tauri::AppHandle) -> Res<()> {
-    if let Some(w) = handle.get_webview_window("signin") {
-        let _ = w.set_focus();
-        return Ok(());
-    }
     let url: tauri::Url = SIGN_IN_URL.parse().map_err(err)?;
-    let busy = Arc::new(std::sync::atomic::AtomicBool::new(false));
-    tauri::WebviewWindowBuilder::new(&handle, "signin", tauri::WebviewUrl::External(url))
-        .title("Sign in to YouTube Music")
-        .inner_size(480.0, 680.0)
-        .incognito(true)
-        .on_page_load(move |window, payload| {
-            if payload.event() != tauri::webview::PageLoadEvent::Finished
-                || payload.url().host_str() != Some("music.youtube.com")
-                || busy.swap(true, std::sync::atomic::Ordering::SeqCst)
-            {
+    #[cfg(target_os = "android")]
+    {
+        let main = handle.get_webview_window("main").ok_or("no main window")?;
+        *SIGN_IN_RETURN.lock().unwrap() = Some(main.url().map_err(err)?);
+        main.navigate(url).map_err(err)?;
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        if let Some(w) = handle.get_webview_window("signin") {
+            let _ = w.set_focus();
+            return Ok(());
+        }
+        let busy = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        tauri::WebviewWindowBuilder::new(&handle, "signin", tauri::WebviewUrl::External(url))
+            .title("Sign in to YouTube Music")
+            .inner_size(480.0, 680.0)
+            .incognito(true)
+            .on_page_load(move |window, payload| {
+                if signed_in_page(&payload) && !busy.swap(true, std::sync::atomic::Ordering::SeqCst) {
+                    let webview = window.as_ref().clone();
+                    take_session(webview, busy.clone(), move || {
+                        let _ = window.close();
+                    });
+                }
+            })
+            .build()
+            .map_err(err)?;
+    }
+    Ok(())
+}
+
+/// Where the app's page was before it went to Google; set while an Android sign-in is open.
+#[cfg(target_os = "android")]
+static SIGN_IN_RETURN: std::sync::Mutex<Option<tauri::Url>> = std::sync::Mutex::new(None);
+
+#[cfg(target_os = "android")]
+fn android_sign_in_page_load(webview: &tauri::Webview, payload: &tauri::webview::PageLoadPayload<'_>) {
+    static BUSY: std::sync::LazyLock<Arc<std::sync::atomic::AtomicBool>> = std::sync::LazyLock::new(Default::default);
+    if SIGN_IN_RETURN.lock().unwrap().is_none() || !signed_in_page(payload) || BUSY.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        return;
+    }
+    let back = webview.clone();
+    take_session(webview.clone(), BUSY.clone(), move || {
+        if let Some(url) = SIGN_IN_RETURN.lock().unwrap().take() {
+            let _ = back.navigate(url);
+        }
+    });
+}
+
+/// Google is done once a YouTube home page loads: music.youtube.com, or on Android, where it
+/// lands after the profile picker, m. or www.youtube.com. Not any other youtube.com page: the
+/// profile picker is one, and the session cookies are already there when it shows.
+/// The session cookies are on .youtube.com either way.
+fn signed_in_page(payload: &tauri::webview::PageLoadPayload<'_>) -> bool {
+    let url = payload.url();
+    payload.event() == tauri::webview::PageLoadEvent::Finished
+        && match url.host_str() {
+            Some("music.youtube.com") => true,
+            Some("youtube.com" | "www.youtube.com" | "m.youtube.com") => url.path() == "/",
+            _ => false,
+        }
+}
+
+/// Reads the session cookies and signs in with them, then calls `done`. Clears `busy` when the
+/// page has no session yet, so the next page load tries again.
+fn take_session(webview: tauri::Webview, busy: Arc<std::sync::atomic::AtomicBool>, done: impl FnOnce() + Send + 'static) {
+    // Reading cookies inside an event handler deadlocks on Windows.
+    std::thread::spawn(move || {
+        let site: tauri::Url = "https://music.youtube.com/".parse().unwrap();
+        let header = match webview.cookies_for_url(site) {
+            Ok(cookies) => cookies.iter().map(|c| format!("{}={}", c.name(), c.value())).collect::<Vec<_>>().join("; "),
+            Err(e) => {
+                log::warn!("sign-in: cannot read cookies: {e}");
+                busy.store(false, std::sync::atomic::Ordering::SeqCst);
                 return;
             }
-            let busy = busy.clone();
-            // Reading cookies inside an event handler deadlocks on Windows.
-            std::thread::spawn(move || {
-                let site: tauri::Url = "https://music.youtube.com/".parse().unwrap();
-                let header = match window.cookies_for_url(site) {
-                    Ok(cookies) => cookies
-                        .iter()
-                        .map(|c| format!("{}={}", c.name(), c.value()))
-                        .collect::<Vec<_>>()
-                        .join("; "),
-                    Err(e) => {
-                        log::warn!("sign-in: cannot read cookies: {e}");
-                        busy.store(false, std::sync::atomic::Ordering::SeqCst);
-                        return;
+        };
+        if !hum_core::account::has_session(&header) {
+            busy.store(false, std::sync::atomic::Ordering::SeqCst);
+            return;
+        }
+        let handle = webview.app_handle().clone();
+        let account = handle.state::<App>().account.clone();
+        tauri::async_runtime::block_on(async move {
+            match account.sign_in(&header).await {
+                Ok(profile) => {
+                    let app = handle.state::<App>();
+                    app.apply_radio();
+                    if let Some(s) = &app.sync {
+                        s.pull();
                     }
-                };
-                if !hum_core::account::has_session(&header) {
-                    busy.store(false, std::sync::atomic::Ordering::SeqCst);
-                    return;
+                    let _ = handle.emit("hum://account", Some(profile));
+                    done();
                 }
-                let handle = window.app_handle().clone();
-                let account = handle.state::<App>().account.clone();
-                tauri::async_runtime::block_on(async move {
-                    match account.sign_in(&header).await {
-                        Ok(profile) => {
-                            let app = handle.state::<App>();
-                            app.apply_radio();
-                            if let Some(s) = &app.sync {
-                                s.pull();
-                            }
-                            let _ = handle.emit("hum://account", Some(profile));
-                            let _ = window.close();
-                        }
-                        Err(e) => {
-                            log::warn!("sign-in: {e:#}");
-                            let _ = handle.emit("hum://account-error", format!("{e:#}"));
-                            busy.store(false, std::sync::atomic::Ordering::SeqCst);
-                        }
-                    }
-                });
-            });
-        })
-        .build()
-        .map_err(err)?;
-    Ok(())
+                Err(e) => {
+                    log::warn!("sign-in: {e:#}");
+                    let _ = handle.emit("hum://account-error", format!("{e:#}"));
+                }
+            }
+            busy.store(false, std::sync::atomic::Ordering::SeqCst);
+        });
+    });
 }
 
 #[tauri::command]
@@ -652,7 +702,11 @@ fn report_text(log: Option<&str>, home: Option<&str>) -> String {
     }
     // The address bar holds about 8 kB, and each character can cost three.
     let start = tail.len().saturating_sub(2400);
-    let start = (start..=tail.len()).find(|i| tail.is_char_boundary(*i)).unwrap_or(tail.len());
+    // Start on a whole line ('\n' is one byte, so this is a char boundary too).
+    let start = match start {
+        0 => 0,
+        s => tail.as_bytes()[s..].iter().position(|&b| b == b'\n').map_or(tail.len(), |i| s + i + 1),
+    };
     report_body(&tail[start..])
 }
 
@@ -766,7 +820,10 @@ pub fn run() {
         log::logger().flush();
         default_hook(info);
     }));
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(target_os = "android")]
+    let builder = builder.on_page_load(android_sign_in_page_load);
+    builder
         .plugin(tauri_plugin_opener::init())
         .plugin(
             tauri_plugin_log::Builder::default()
@@ -876,6 +933,7 @@ pub fn run() {
             play,
             play_radio,
             radio_from_current,
+            stop_radio,
             next,
             previous,
             jump,
@@ -968,7 +1026,10 @@ mod tests {
 
     #[test]
     fn report_stays_short() {
-        let log = "[a][WARN] é".repeat(2000);
-        assert!(report_text(Some(&log), None).len() < 3000);
+        let log = "[a][WARN] é\n".repeat(2000);
+        let t = report_text(Some(&log), None);
+        assert!(t.len() < 3000);
+        // Cut on a whole line, not partway through one.
+        assert!(t.split("```\n").nth(1).unwrap().starts_with("[a][WARN]"));
     }
 }

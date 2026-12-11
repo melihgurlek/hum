@@ -73,13 +73,13 @@
   {:else if ui.libraryTab === 'liked'}
     {#if liked.length}
       <div class="actions">
-        <button class="primary" onclick={() => playList(liked, 0)}><Icon name="play" size={16} /><span class="trim">Play</span></button>
-        <button class="secondary" onclick={() => playList(shuffled(liked), 0)}><Icon name="shuffle" size={16} /><span class="trim">Shuffle</span></button>
+        <button class="primary" onclick={() => playList(liked, 0, 'Liked songs')}><Icon name="play" size={16} /><span class="trim">Play</span></button>
+        <button class="secondary" onclick={() => playList(shuffled(liked), 0, 'Liked songs')}><Icon name="shuffle" size={16} /><span class="trim">Shuffle</span></button>
         <DownloadButton target="liked" />
       </div>
       <div class="list">
         {#each liked as t, i (t.id)}
-          <TrackRow track={t} onplay={() => playList(liked, i)} />
+          <TrackRow track={t} onplay={() => playList(liked, i, 'Liked songs')} />
         {/each}
       </div>
     {:else if loaded}
@@ -89,7 +89,7 @@
     <div class="list">
       {#each history as h, i (h.played_at + h.track.id)}
         <TrackRow track={h.track} suffix={`, ${when(h.played_at)}${outcomeText[h.outcome]}`}
-          onplay={() => playList(historyTracks, i)} />
+          onplay={() => playList(historyTracks, i, 'History')} />
       {/each}
     </div>
   {:else if loaded}
@@ -143,9 +143,11 @@
     color: var(--muted);
     padding: 0 14px;
   }
-  .secondary:hover {
-    color: var(--text);
-    background: var(--raised);
+  @media (hover: hover) {
+    .secondary:hover {
+      color: var(--text);
+      background: var(--raised);
+    }
   }
   .pl {
     display: flex;
@@ -157,8 +159,10 @@
     border-radius: var(--r-md);
     text-align: left;
   }
-  .pl:hover {
-    background: var(--raised);
+  @media (hover: hover) {
+    .pl:hover {
+      background: var(--raised);
+    }
   }
   .new {
     width: 52px;

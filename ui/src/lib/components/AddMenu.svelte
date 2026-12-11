@@ -89,7 +89,7 @@
         <span class="text"><span class="ellipsis">{single.title}</span><span class="muted n ellipsis">{artistLine(single)}</span></span>
       </div>
       <div class="acts">
-        <button class="item act" onclick={() => act((t) => playRadio(t))}><Icon name="radio" size={20} /><span>Start radio</span></button>
+        <button class="item act" onclick={() => act((t) => playRadio(t))}><Icon name="radio" size={20} /><span class="text"><span>Start radio</span><span class="muted n">Songs like this one, without end</span></span></button>
         {#each artistLinks(single) as a}
           <button class="item act" onclick={() => act(() => (a.id ? openArtist(a.id) : openArtistNamed(a.name)))}><Icon name="person" size={20} /><span class="ellipsis">Go to {a.name}</span></button>
         {/each}
@@ -242,8 +242,10 @@
     text-align: left;
     min-height: 48px;
   }
-  .item:hover {
-    background: var(--raised);
+  @media (hover: hover) {
+    .item:hover {
+      background: var(--raised);
+    }
   }
   .check {
     margin-left: auto;
