@@ -564,7 +564,9 @@ async fn sign_in(handle: tauri::AppHandle) -> Res<()> {
         .incognito(true)
         .on_page_load(move |window, payload| {
             if payload.event() != tauri::webview::PageLoadEvent::Finished
-                || payload.url().host_str() != Some("music.youtube.com")
+                // Any YouTube page means Google is done: on Android, picking a profile lands on
+                // m.youtube.com, not music. The session cookies are on .youtube.com either way.
+                || !payload.url().host_str().is_some_and(|h| h == "youtube.com" || h.ends_with(".youtube.com"))
                 || busy.swap(true, std::sync::atomic::Ordering::SeqCst)
             {
                 return;
@@ -652,7 +654,11 @@ fn report_text(log: Option<&str>, home: Option<&str>) -> String {
     }
     // The address bar holds about 8 kB, and each character can cost three.
     let start = tail.len().saturating_sub(2400);
-    let start = (start..=tail.len()).find(|i| tail.is_char_boundary(*i)).unwrap_or(tail.len());
+    // Start on a whole line ('\n' is one byte, so this is a char boundary too).
+    let start = match start {
+        0 => 0,
+        s => tail.as_bytes()[s..].iter().position(|&b| b == b'\n').map_or(tail.len(), |i| s + i + 1),
+    };
     report_body(&tail[start..])
 }
 
@@ -968,7 +974,10 @@ mod tests {
 
     #[test]
     fn report_stays_short() {
-        let log = "[a][WARN] é".repeat(2000);
-        assert!(report_text(Some(&log), None).len() < 3000);
+        let log = "[a][WARN] é\n".repeat(2000);
+        let t = report_text(Some(&log), None);
+        assert!(t.len() < 3000);
+        // Cut on a whole line, not partway through one.
+        assert!(t.split("```\n").nth(1).unwrap().starts_with("[a][WARN]"));
     }
 }

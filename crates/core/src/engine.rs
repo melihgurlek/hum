@@ -657,7 +657,10 @@ impl Engine {
             }
         };
         let Ok(bytes) = serde_json::to_vec(&s) else { return };
-        // Whole or not at all: a kill mid-write leaves the last good copy.
+        // Whole or not at all: a kill mid-write leaves the last good copy. One save at a time:
+        // two at once share the .part file, and the second rename finds it gone.
+        static SAVING: Mutex<()> = Mutex::new(());
+        let _one = SAVING.lock().unwrap();
         let tmp = path.with_extension("json.part");
         if let Err(e) = std::fs::write(&tmp, bytes).and_then(|_| std::fs::rename(&tmp, &path)) {
             log::warn!("saving the queue: {e}");
@@ -1069,7 +1072,7 @@ impl Engine {
                 };
                 self.emit(Update::Queue { tracks: snapshot.0, index: snapshot.1 });
             }
-            Err(e) => log::warn!("radio for {seed}: {e}"),
+            Err(e) => log::warn!("radio for {seed}: {e:#}"),
         }
     }
 
@@ -1094,7 +1097,7 @@ impl Engine {
                     self.0.player.send(Command::SetNext(s));
                 }
             }
-            Err(e) => log::warn!("prefetch {}: {e}", next.id),
+            Err(e) => log::warn!("prefetch {}: {e:#}", next.id),
         }
     }
 
