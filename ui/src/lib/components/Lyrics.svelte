@@ -32,11 +32,34 @@
 
   const lines = $derived(lyrics?.lines ?? null)
 
+  // An instrumental break: a long wait for the next line (or for the first). A note shows under
+  // the last line sung and fills until the next one starts, so a still screen doesn't look stuck.
+  const GAP = 8 // s between line starts that counts as a break
+  const SUNG = 4 // s a line is taken to last before the break shows
+  let brk = $state<{ after: number; from: number; to: number } | null>(null)
+  let fill = $state(0)
+  function breakAt(pos: number, i: number) {
+    const next = lines?.[i + 1]
+    if (!lines || !next) return null
+    if (i >= 0 && !lines[i].text) return null // an empty line already shows ♪
+    const start = i < 0 ? 0 : lines[i].at
+    const from = i < 0 ? 0 : start + SUNG
+    return next.at - start >= GAP && pos >= from ? { after: i, from, to: next.at } : null
+  }
+  function follow(pos: number, i: number) {
+    const b = breakAt(pos, i)
+    if (b?.after !== brk?.after || b?.to !== brk?.to) brk = b
+    if (b) fill = Math.min(1, Math.max(0, (pos - b.from) / (b.to - b.from)))
+  }
+
   // Follow the song: estimate the position between the engine's once-a-second reports and only
   // touch the DOM when the active line changes. No loop at all while paused.
   $effect(() => {
     if (!lines || player.paused) {
-      if (lines) active = indexAt(player.position)
+      if (lines) {
+        active = indexAt(player.position)
+        follow(player.position, active)
+      }
       return
     }
     let raf = 0
@@ -44,6 +67,7 @@
       const pos = player.position + (performance.now() - player.positionAt) / 1000
       const i = indexAt(pos)
       if (i !== active) active = i
+      follow(pos, i)
       raf = requestAnimationFrame(tick)
     }
     raf = requestAnimationFrame(tick)
@@ -95,11 +119,13 @@
     <p class="note">No lyrics found for this song.</p>
   {:else if lines}
     <div class="pad"></div>
+    {#if brk?.after === -1}<p class="break" style:--p={fill} aria-hidden="true">♪</p>{/if}
     {#each lines as line, i (i)}
       <button class="line" class:active={i === active} class:past={i < active} data-i={i}
         onclick={() => ((following = true), api.seek(line.at))}>
         {line.text || '♪'}
       </button>
+      {#if brk?.after === i}<p class="break" style:--p={fill} aria-hidden="true">♪</p>{/if}
     {/each}
     <div class="pad"></div>
     <p class="credit">Lyrics from {lyrics.source}</p>
@@ -180,6 +206,22 @@
   .line.active {
     color: var(--np-text);
     opacity: 1;
+  }
+  /* Fills from the bottom up as the next line comes closer. */
+  .break {
+    margin: 0;
+    padding: 6px 8px;
+    width: fit-content;
+    font-size: 40px;
+    line-height: 1.2;
+    color: transparent;
+    background: linear-gradient(
+      0deg,
+      var(--np-text) calc(var(--p) * 100%),
+      color-mix(in srgb, var(--np-text) 28%, transparent) calc(var(--p) * 100%)
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
   }
   .plain {
     white-space: pre-line;

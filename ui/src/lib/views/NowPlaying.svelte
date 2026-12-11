@@ -739,6 +739,10 @@
     .meta .heart + .heart {
       margin-left: -12px;
     }
+    /* Not after the radio button: its lit background would touch the heart. */
+    .meta .heart.radio + .heart {
+      margin-left: 4px;
+    }
     .controls {
       gap: 0;
       justify-content: space-between;
