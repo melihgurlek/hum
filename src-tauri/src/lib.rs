@@ -83,7 +83,7 @@ async fn album(app: State<'_, App>, id: String) -> Res<hum_core::source::AlbumPa
 #[tauri::command]
 async fn play_artist_radio(app: State<'_, App>, id: String) -> Res<()> {
     let tracks = app.engine.source().artist_radio(&id).await.map_err(err)?;
-    app.engine.play(tracks, 0).await.map_err(err)
+    app.engine.play_radio(tracks).await.map_err(err)
 }
 
 #[tauri::command]
@@ -91,10 +91,10 @@ async fn play(app: State<'_, App>, tracks: Vec<Track>, index: usize) -> Res<()> 
     app.engine.play(tracks, index).await.map_err(err)
 }
 
-/// Play `track` and keep going with its radio.
+/// Play `track` and keep going with its radio, autoplay or not.
 #[tauri::command]
 async fn play_radio(app: State<'_, App>, track: Track) -> Res<()> {
-    app.engine.play(vec![track], 0).await.map_err(err)
+    app.engine.play_radio(vec![track]).await.map_err(err)
 }
 
 /// Keep the current song playing and follow it with its radio.
@@ -605,11 +605,18 @@ fn android_sign_in_page_load(webview: &tauri::Webview, payload: &tauri::webview:
     });
 }
 
-/// Any YouTube page means Google is done: picking a profile can land on m. or www.youtube.com
-/// rather than music. The session cookies are on .youtube.com either way.
+/// Google is done once a YouTube home page loads: music.youtube.com, or on Android, where it
+/// lands after the profile picker, m. or www.youtube.com. Not any other youtube.com page: the
+/// profile picker is one, and the session cookies are already there when it shows.
+/// The session cookies are on .youtube.com either way.
 fn signed_in_page(payload: &tauri::webview::PageLoadPayload<'_>) -> bool {
+    let url = payload.url();
     payload.event() == tauri::webview::PageLoadEvent::Finished
-        && payload.url().host_str().is_some_and(|h| h == "youtube.com" || h.ends_with(".youtube.com"))
+        && match url.host_str() {
+            Some("music.youtube.com") => true,
+            Some("youtube.com" | "www.youtube.com" | "m.youtube.com") => url.path() == "/",
+            _ => false,
+        }
 }
 
 /// Reads the session cookies and signs in with them, then calls `done`. Clears `busy` when the

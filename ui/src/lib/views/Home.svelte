@@ -1,7 +1,7 @@
 <script lang="ts">
   import { api, artistLine, type HomeCard, type QuickPicks, type Track, img } from '../api'
   import { untrack } from 'svelte'
-  import { capSet, go, homeFeed, layout, openArtist, savedPicks, playList, playRadio, playYtPlaylist, prefetchOnHover, quickPicksCache as cache, ui } from '../state.svelte'
+  import { capSet, go, homeFeed, layout, openArtist, savedPicks, playList, playYtPlaylist, prefetchOnHover, quickPicksCache as cache, ui } from '../state.svelte'
   import AlbumCard from '../components/AlbumCard.svelte'
   import Icon from '../components/Icon.svelte'
   import TrackRow from '../components/TrackRow.svelte'
@@ -114,7 +114,7 @@
         <h2>Recently played</h2>
         <div class="tiles">
           {#each recentShown as t (t.id)}
-            <button class="tile" use:prefetchOnHover={t.id} onclick={() => playRadio(t)} title={`Radio from ${t.title}`}>
+            <button class="tile" use:prefetchOnHover={t.id} onclick={() => playList([t], 0, 'Recently played')}>
               {#if t.cover}<img class="cover art" src={img(t.cover)} alt="" loading="lazy" />{:else}<div class="cover art"></div>{/if}
               <span class="ellipsis tt">{t.title}</span>
               <span class="ellipsis muted ts">{artistLine(t)}</span>

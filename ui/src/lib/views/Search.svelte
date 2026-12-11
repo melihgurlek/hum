@@ -1,7 +1,7 @@
 <script lang="ts">
   import { api, artistLinks, img, type SearchResults, type Track } from '../api'
   import {
-    forgetPick, openAlbum, openArtist, playAlbum, playArtistRadio, playArtistTop, playRadio,
+    forgetPick, openAlbum, openArtist, playAlbum, playArtistRadio, playArtistTop, playList,
     capSet, recentKey, rememberPick, searchCache, searches, searchFocus, ui, hoverPrefetch, hoverCancel, prefetchOnHover, type Recent,
   } from '../state.svelte'
   import ArtistLinks from '../components/ArtistLinks.svelte'
@@ -82,16 +82,16 @@
   const topSong = $derived(top ? null : (results.songs[0] ?? null))
   const listed = $derived(top ? results.songs : results.songs.slice(1))
 
-  // A song from search plays and then keeps going with songs like it. The other results only
-  // share a word with the query, so they'd make a nonsense queue ("beta" → an unrelated song).
+  // A song from search plays alone; autoplay, when on, keeps going with songs like it. The
+  // other results only share a word with the query, so they'd make a nonsense queue.
   function playSong(t: Track) {
     rememberPick({ kind: 'song', track: t })
-    playRadio(t)
+    playList([t], 0, 'Search')
   }
 
   function openRecent(r: Recent) {
     rememberPick(r)
-    if (r.kind === 'song') playRadio(r.track)
+    if (r.kind === 'song') playList([r.track], 0, 'Search')
     else if (r.kind === 'artist') openArtist(r.id)
     else openAlbum(r.id)
   }

@@ -25,7 +25,7 @@ class Player {
   index = $state(0)
   /** What the user picked to play ("Miracle", "September radio"); null for a restored queue. */
   from = $state<string | null>(null)
-  /** Songs radio added, each with the title of the song it was radio for. */
+  /** Songs autoplay added, each with the title of the song they're like. */
   radio = $state<Record<string, string>>({})
   position = $state(0)
   duration = $state(0)

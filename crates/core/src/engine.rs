@@ -98,8 +98,10 @@ struct State {
     next_loaded: Option<String>,
     /// Radio already fetched for this seed.
     radio_seed: Option<String>,
-    /// Songs radio added since the last play, each with the title of the song it was radio for,
-    /// so Now Playing can say where they came from.
+    /// The queue is a radio the user started: it keeps filling whether or not autoplay is on.
+    radio_started: bool,
+    /// Songs autoplay added since the last play, each with the title of the song it was radio
+    /// for, so Now Playing can say where they came from and turning autoplay off can drop them.
     radio_of: HashMap<String, String>,
     position: f64,
     retried: Option<String>,
@@ -333,6 +335,7 @@ impl Engine {
                 next_loaded: None,
                 resume_at: None,
                 radio_seed: None,
+                radio_started: false,
                 radio_of: HashMap::new(),
                 position: 0.0,
                 retried: None,
@@ -736,7 +739,17 @@ impl Engine {
     }
 
     pub fn set_autoplay(&self, on: bool) {
-        let was = std::mem::replace(&mut self.0.state.lock().unwrap().autoplay, on);
+        let mut st = self.0.state.lock().unwrap();
+        let was = std::mem::replace(&mut st.autoplay, on);
+        // Turned off: the songs autoplay added go, so the queue ends where the user's did.
+        if was && !on && !st.radio_of.is_empty() {
+            let added = std::mem::take(&mut st.radio_of);
+            st.radio_seed = None;
+            drop(st);
+            self.retain_upcoming(|t| !added.contains_key(&t.id));
+            return;
+        }
+        drop(st);
         // Turned on mid-song: fetch the radio now, not at the next song (with the queue at its
         // end there may be no next song to wait for).
         if on && !was {
@@ -869,6 +882,15 @@ impl Engine {
 
     /// Replace the queue with `tracks` and play `start`.
     pub async fn play(&self, tracks: Vec<Track>, start: usize) -> Result<()> {
+        self.play_as(tracks, start, false).await
+    }
+
+    /// Play a radio (a song's, or an artist's mix): it goes on without end, autoplay or not.
+    pub async fn play_radio(&self, tracks: Vec<Track>) -> Result<()> {
+        self.play_as(tracks, 0, true).await
+    }
+
+    async fn play_as(&self, tracks: Vec<Track>, start: usize, radio: bool) -> Result<()> {
         if tracks.is_empty() {
             return Ok(());
         }
@@ -876,6 +898,7 @@ impl Engine {
         {
             let mut st = self.0.state.lock().unwrap();
             st.radio_seed = None;
+            st.radio_started = radio;
             st.radio_of.clear();
             st.next_loaded = None;
             st.unshuffled = None;
@@ -918,6 +941,7 @@ impl Engine {
         st.position = position;
         st.resume_at = Some(position);
         st.radio_seed = None;
+        st.radio_started = false;
         st.radio_of.clear();
         st.next_loaded = None;
         drop(st);
@@ -1056,7 +1080,8 @@ impl Engine {
             let st = self.0.state.lock().unwrap();
             let remaining = st.queue.len().saturating_sub(st.index + 1);
             let current = st.queue.get(st.index).map(|t| t.id.clone());
-            if (!force && (!st.autoplay || remaining >= RADIO_LOOKAHEAD)) || current == st.radio_seed {
+            let wanted = st.autoplay || st.radio_started;
+            if (!force && (!wanted || remaining >= RADIO_LOOKAHEAD)) || current == st.radio_seed {
                 return;
             }
             current
@@ -1074,9 +1099,11 @@ impl Engine {
                     let known: std::collections::HashSet<String> =
                         st.queue.iter().map(|t| t.id.clone()).collect();
                     let added: Vec<Track> = tracks.into_iter().filter(|t| !known.contains(&t.id)).collect();
-                    let of = st.queue.iter().find(|t| t.id == seed).map(|t| t.title.clone()).unwrap_or_default();
-                    for t in &added {
-                        st.radio_of.insert(t.id.clone(), of.clone());
+                    if !st.radio_started {
+                        let of = st.queue.iter().find(|t| t.id == seed).map(|t| t.title.clone()).unwrap_or_default();
+                        for t in &added {
+                            st.radio_of.insert(t.id.clone(), of.clone());
+                        }
                     }
                     st.queue.extend(added);
                     (st.queue.clone(), st.index)
@@ -1565,6 +1592,7 @@ mod tests {
             play_seq: 0,
             next_loaded: None,
             radio_seed: None,
+            radio_started: false,
             radio_of: HashMap::new(),
             position: 0.0,
             retried: None,
@@ -1615,6 +1643,7 @@ mod tests {
             play_seq: 0,
             next_loaded: None,
             radio_seed: None,
+            radio_started: false,
             radio_of: HashMap::new(),
             position: 0.0,
             retried: None,

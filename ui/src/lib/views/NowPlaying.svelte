@@ -25,7 +25,7 @@
   // your finger.
   const rows = $derived.by(() => {
     const from = Math.max(0, player.index - 50)
-    // `head`: the radio a run of upcoming songs came from, on the first song of the run.
+    // `head`: the song a run of upcoming autoplay songs is like, on the first song of the run.
     return player.queue.slice(from, player.index + 51).map((t, i, list) => {
       const at = from + i
       const seed = at > player.index ? player.radio[t.id] : undefined
@@ -33,8 +33,8 @@
       return { t, at, head: seed && seed !== prev ? seed : null }
     })
   })
-  /** Where the song playing came from: the radio that added it, else what was picked to play. */
-  const playingFrom = $derived((player.current && player.radio[player.current.id] && `${player.radio[player.current.id]} radio`) || player.from || 'Your queue')
+  /** Where the song playing came from: autoplay, else what was picked to play. */
+  const playingFrom = $derived((player.current && player.radio[player.current.id] && `Autoplay: songs like ${player.radio[player.current.id]}`) || player.from || 'Your queue')
   let queueEl = $state<HTMLElement>()
   let tapped: string | undefined
   function tapRow(at: number) {
@@ -363,7 +363,7 @@
           <div class="queue scroll" bind:this={queueEl}>
             {#each rows as { t: q, at, head } (q.id)}
               <div class="qitem" animate:flip={{ duration: 260 * motion, easing: cubicOut }}>
-              {#if head}<p class="qhead">From {head} radio<span>Songs like it, so the music keeps going</span></p>{/if}
+              {#if head}<p class="qhead">Autoplay: songs like {head}<span>Added because autoplay is on. Turn it off to stop when your queue ends.</span></p>{/if}
               <button
                 class="qrow"
                 class:now={at === player.index}
@@ -900,7 +900,7 @@
     flex-direction: column;
     gap: 2px;
   }
-  /* Over the first song a radio added: says where the rest of Up next comes from. */
+  /* Over the first song autoplay added: says where the rest of Up next comes from. */
   .qhead {
     margin: 14px 8px 4px;
     font-size: 13px;
