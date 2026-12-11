@@ -100,7 +100,7 @@
       {:else}
         <div class="picks">
           {#each shownPicks as t, i (t.id)}
-            <TrackRow track={t} showDuration={false} onplay={() => playList(picks, i)} />
+            <TrackRow track={t} showDuration={false} onplay={() => playList(picks, i, fresh ? 'Your liked songs' : 'Quick picks')} />
           {/each}
         </div>
         {#if !layout.phone && picks.length > 12}
@@ -146,7 +146,7 @@
         <div class="picks">
           {#each forgotten as f, i (f.track.id)}
             <TrackRow track={f.track} showDuration={false} suffix={`, last played ${monthYear(f.last_played)}`}
-              onplay={() => playList(forgotten.map((x) => x.track), i)} />
+              onplay={() => playList(forgotten.map((x) => x.track), i, "Haven't played in a while")} />
           {/each}
         </div>
       </section>
@@ -169,7 +169,7 @@
         {#if shelf.songs.length}
           <div class="picks">
             {#each shelf.songs.slice(0, 8) as t, i (t.id)}
-              <TrackRow track={t} showDuration={false} onplay={() => playList(shelf.songs, i)} />
+              <TrackRow track={t} showDuration={false} onplay={() => playList(shelf.songs, i, shelf.title)} />
             {/each}
           </div>
         {/if}
@@ -179,7 +179,7 @@
               {#if c.type === 'album'}
                 <AlbumCard album={c} showArtist />
               {:else}
-                <AlbumCard album={asCard(c)} subtitle={c.subtitle} onplay={() => playYtPlaylist(c.id)} onopen={() => playYtPlaylist(c.id)} />
+                <AlbumCard album={asCard(c)} subtitle={c.subtitle} onplay={() => playYtPlaylist(c.id, c.title)} onopen={() => playYtPlaylist(c.id, c.title)} />
               {/if}
             {/each}
           </div>

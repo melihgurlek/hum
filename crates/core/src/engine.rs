@@ -51,7 +51,8 @@ const DATA_FLUSH_BYTES: u64 = 1 << 20;
 pub enum Update {
     /// `position`: where it starts, in seconds (a resumed song doesn't start at 0).
     NowPlaying { track: Track, index: usize, position: f64 },
-    Queue { tracks: Vec<Track>, index: usize },
+    /// `radio`: the songs radio added, each with the title of the song it was radio for.
+    Queue { tracks: Vec<Track>, index: usize, radio: HashMap<String, String> },
     Position { secs: f64 },
     Duration { secs: f64 },
     Paused { paused: bool },
@@ -97,6 +98,9 @@ struct State {
     next_loaded: Option<String>,
     /// Radio already fetched for this seed.
     radio_seed: Option<String>,
+    /// Songs radio added since the last play, each with the title of the song it was radio for,
+    /// so Now Playing can say where they came from.
+    radio_of: HashMap<String, String>,
     position: f64,
     retried: Option<String>,
     /// Songs skipped for errors since one last started: a run of them stops playback.
@@ -329,6 +333,7 @@ impl Engine {
                 next_loaded: None,
                 resume_at: None,
                 radio_seed: None,
+                radio_of: HashMap::new(),
                 position: 0.0,
                 retried: None,
                 skipped: 0,
@@ -763,7 +768,7 @@ impl Engine {
             }
             (st.queue.clone(), st.index)
         };
-        self.emit(Update::Queue { tracks, index });
+        self.emit_queue(tracks, index);
         let e = self.clone();
         self.0.rt.spawn(async move { e.prefetch_next().await });
     }
@@ -871,6 +876,7 @@ impl Engine {
         {
             let mut st = self.0.state.lock().unwrap();
             st.radio_seed = None;
+            st.radio_of.clear();
             st.next_loaded = None;
             st.unshuffled = None;
             if st.shuffle {
@@ -890,7 +896,7 @@ impl Engine {
         }
         if self.0.state.lock().unwrap().shuffle {
             let (tracks, index) = self.queue();
-            self.emit(Update::Queue { tracks, index });
+            self.emit_queue(tracks, index);
         }
         self.play_index(start).await
     }
@@ -912,6 +918,7 @@ impl Engine {
         st.position = position;
         st.resume_at = Some(position);
         st.radio_seed = None;
+        st.radio_of.clear();
         st.next_loaded = None;
         drop(st);
         self.save_session(true);
@@ -1033,7 +1040,7 @@ impl Engine {
             }
             (st.queue.clone(), st.index)
         };
-        self.emit(Update::Queue { tracks, index });
+        self.emit_queue(tracks, index);
         self.fill_radio(true).await;
         self.prefetch_next().await;
     }
@@ -1063,14 +1070,18 @@ impl Engine {
             Ok(tracks) => {
                 let snapshot = {
                     let mut st = self.0.state.lock().unwrap();
-                    st.radio_seed = Some(seed);
+                    st.radio_seed = Some(seed.clone());
                     let known: std::collections::HashSet<String> =
                         st.queue.iter().map(|t| t.id.clone()).collect();
-                    st.queue
-                        .extend(tracks.into_iter().filter(|t| !known.contains(&t.id)));
+                    let added: Vec<Track> = tracks.into_iter().filter(|t| !known.contains(&t.id)).collect();
+                    let of = st.queue.iter().find(|t| t.id == seed).map(|t| t.title.clone()).unwrap_or_default();
+                    for t in &added {
+                        st.radio_of.insert(t.id.clone(), of.clone());
+                    }
+                    st.queue.extend(added);
                     (st.queue.clone(), st.index)
                 };
-                self.emit(Update::Queue { tracks: snapshot.0, index: snapshot.1 });
+                self.emit_queue(snapshot.0, snapshot.1);
             }
             Err(e) => log::warn!("radio for {seed}: {e:#}"),
         }
@@ -1117,7 +1128,7 @@ impl Engine {
             }
             (st.queue.clone(), st.index)
         };
-        self.emit(Update::Queue { tracks, index });
+        self.emit_queue(tracks, index);
         let e = self.clone();
         self.0.rt.spawn(async move {
             e.top_up_radio().await;
@@ -1192,6 +1203,11 @@ impl Engine {
 
     pub fn set_volume(&self, v: f64) {
         self.0.player.send(Command::Volume(v));
+    }
+
+    fn emit_queue(&self, tracks: Vec<Track>, index: usize) {
+        let radio = self.0.state.lock().unwrap().radio_of.clone();
+        self.emit(Update::Queue { tracks, index, radio });
     }
 
     pub fn queue(&self) -> (Vec<Track>, usize) {

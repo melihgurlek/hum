@@ -50,7 +50,7 @@ export interface Palette { dominant: Rgb; vivid: Rgb }
 
 export type Update =
   | { type: 'now_playing'; track: Track; index: number; position: number }
-  | { type: 'queue'; tracks: Track[]; index: number }
+  | { type: 'queue'; tracks: Track[]; index: number; radio: Record<string, string> }
   | { type: 'position'; secs: number }
   | { type: 'duration'; secs: number }
   | { type: 'paused'; paused: boolean }
