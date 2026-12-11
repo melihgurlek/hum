@@ -636,8 +636,17 @@ fn report_text(log: Option<&str>, home: Option<&str>) -> String {
     let Some(log) = log else {
         return report_body("(the log file could not be read)");
     };
+    // Warnings and errors, plus the last few lines of anything for context. The info lines
+    // alone (timings, video ids) would crowd out the line that matters.
     let lines: Vec<&str> = log.lines().collect();
-    let mut tail = lines[lines.len().saturating_sub(40)..].join("\n");
+    let recent = lines.len().saturating_sub(10);
+    let mut tail = lines
+        .iter()
+        .enumerate()
+        .filter(|(i, l)| *i >= recent || l.contains("][WARN]") || l.contains("][ERROR]"))
+        .map(|(_, l)| *l)
+        .collect::<Vec<_>>()
+        .join("\n");
     if let Some(home) = home.filter(|h| h.len() > 1) {
         tail = tail.replace(home, "~");
     }
@@ -941,6 +950,17 @@ mod tests {
         assert!(t.contains("[INFO] fine") && t.contains("[WARN] failed at ~/hum.db") && t.contains("[ERROR] panic: boom"));
         assert!(!t.contains("/home/x"));
         assert!(report_text(None, None).contains("could not be read"));
+    }
+
+    #[test]
+    fn report_keeps_old_warnings_but_only_recent_info() {
+        let mut log = String::from("[a][INFO] old info\n[a][WARN] old warning\n");
+        for i in 0..20 {
+            log.push_str(&format!("[b][INFO] line {i}\n"));
+        }
+        let t = report_text(Some(&log), None);
+        assert!(t.contains("old warning") && t.contains("line 19") && t.contains("line 10"));
+        assert!(!t.contains("old info") && !t.contains("line 9\n"));
     }
 
     #[test]
