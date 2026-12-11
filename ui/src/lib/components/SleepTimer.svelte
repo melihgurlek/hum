@@ -23,6 +23,11 @@
   }
 </script>
 
+<!-- Capture runs before Now Playing's Escape: one press closes the menu, not what's behind it. -->
+<svelte:window onkeydowncapture={(e) => {
+  if (e.key === 'Escape' && open) (e.stopPropagation(), (open = false))
+}} />
+
 <div class="sleep">
   <button class="icon-btn" class:on={label} aria-label="Sleep timer" aria-expanded={open}
     title={label ? `Sleep timer: ${label}` : 'Sleep timer'} onclick={() => (open = !open)}>
