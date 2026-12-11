@@ -664,6 +664,33 @@ export async function startListening() {
     }
   })
   restoreSession()
+  setTimeout(checkUpdate, 5000)
+}
+
+// ---- updates ----------------------------------------------------------------
+
+/** A newer hum on GitHub, unless the person said "Not now" to that version. */
+export const updates = $state({ next: null as { version: string; url: string } | null })
+
+/** At most once a day; the answer is kept for the days between. */
+async function checkUpdate() {
+  const DAY = 24 * 3600 * 1000
+  let next = load<{ version: string; url: string } | null>('hum.update', null)
+  if (Date.now() - load('hum.updateCheckedAt', 0) > DAY) {
+    try {
+      next = await api.updateAvailable()
+      save('hum.update', next)
+      save('hum.updateCheckedAt', Date.now())
+    } catch {
+      return // offline: try at the next launch
+    }
+  }
+  updates.next = next && next.version !== load('hum.updateDismissed', '') ? next : null
+}
+
+export function dismissUpdate() {
+  if (updates.next) save('hum.updateDismissed', updates.next.version)
+  updates.next = null
 }
 
 /** Start a list playing from `index`, keeping the list as the queue. `from` names it in Now Playing. */

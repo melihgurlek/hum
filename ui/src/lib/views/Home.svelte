@@ -1,7 +1,7 @@
 <script lang="ts">
   import { api, artistLine, type HomeCard, type QuickPicks, type Track, img } from '../api'
   import { untrack } from 'svelte'
-  import { capSet, go, homeFeed, layout, openArtist, savedPicks, playList, playYtPlaylist, prefetchOnHover, quickPicksCache as cache, ui } from '../state.svelte'
+  import { capSet, go, homeFeed, layout, openArtist, savedPicks, playList, playYtPlaylist, prefetchOnHover, quickPicksCache as cache, ui, updates, dismissUpdate } from '../state.svelte'
   import AlbumCard from '../components/AlbumCard.svelte'
   import Icon from '../components/Icon.svelte'
   import TrackRow from '../components/TrackRow.svelte'
@@ -90,6 +90,14 @@
 </script>
 
 <div class="page scroll">
+  {#if updates.next}
+    {@const u = updates.next}
+    <div class="update" role="status">
+      <span class="ut"><strong>hum {u.version} is out</strong><span>Get the new version from GitHub. Your songs and settings stay.</span></span>
+      <button class="go" onclick={() => api.openUpdate(u.url).catch(() => {})}>Update</button>
+      <button class="later" onclick={dismissUpdate}>Not now</button>
+    </div>
+  {/if}
   {#if seed}
     <section onpointerdown={() => (touched = true)}>
       <div class="head">
@@ -200,6 +208,37 @@
   h1 {
     font-size: 24px;
     font-weight: 700;
+  }
+  .update {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    padding: 14px 16px;
+    border-radius: var(--r-md);
+    background: var(--raised);
+  }
+  .ut {
+    flex: 1 1 220px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .ut span {
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .update .go {
+    padding: 8px 16px;
+    border-radius: 999px;
+    font-weight: 600;
+    background: var(--accent, var(--accent-default));
+    color: var(--on-accent, #111);
+  }
+  .update .later {
+    padding: 8px 12px;
+    color: var(--muted);
+    font-weight: 600;
   }
   h2 {
     font-size: 18px;
