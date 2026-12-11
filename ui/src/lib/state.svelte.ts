@@ -664,33 +664,42 @@ export async function startListening() {
     }
   })
   restoreSession()
-  setTimeout(checkUpdate, 5000)
+  setTimeout(() => checkUpdate(), 5000)
 }
 
 // ---- updates ----------------------------------------------------------------
 
-/** A newer hum on GitHub, unless the person said "Not now" to that version. */
-export const updates = $state({ next: null as { version: string; url: string } | null })
+type NewVersion = { version: string; url: string }
 
-/** At most once a day; the answer is kept for the days between. */
-async function checkUpdate() {
+/** `next`: a newer hum on GitHub. `dismissed`: the version whose Home banner got "Not now";
+ *  Settings still offers it. `upToDate`: the last check found nothing newer. */
+export const updates = $state({
+  next: load<NewVersion | null>('hum.update', null),
+  dismissed: load('hum.updateDismissed', ''),
+  checking: false,
+  upToDate: false,
+})
+
+/** Asks GitHub: `now` for Settings' "Check for updates"; on its own once a day, or at every
+ *  launch while an update is pending, so a saved "0.2.0 is out" clears once they've updated. */
+export async function checkUpdate(now = false) {
   const DAY = 24 * 3600 * 1000
-  let next = load<{ version: string; url: string } | null>('hum.update', null)
-  if (Date.now() - load('hum.updateCheckedAt', 0) > DAY) {
-    try {
-      next = await api.updateAvailable()
-      save('hum.update', next)
-      save('hum.updateCheckedAt', Date.now())
-    } catch {
-      return // offline: try at the next launch
-    }
+  if (!now && !updates.next && Date.now() - load('hum.updateCheckedAt', 0) < DAY) return
+  updates.checking = true
+  try {
+    updates.next = await api.updateAvailable()
+    updates.upToDate = !updates.next
+    save('hum.update', updates.next)
+    save('hum.updateCheckedAt', Date.now())
+  } catch (e) {
+    if (now) showToast("Couldn't reach GitHub", String(e)) // on its own: try at the next launch
+  } finally {
+    updates.checking = false
   }
-  updates.next = next && next.version !== load('hum.updateDismissed', '') ? next : null
 }
 
 export function dismissUpdate() {
-  if (updates.next) save('hum.updateDismissed', updates.next.version)
-  updates.next = null
+  if (updates.next) save('hum.updateDismissed', (updates.dismissed = updates.next.version))
 }
 
 /** Start a list playing from `index`, keeping the list as the queue. `from` names it in Now Playing. */

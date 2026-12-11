@@ -1,8 +1,9 @@
 <script lang="ts">
   import { api, img, onAccount, type AccountPlaylist, type Profile, type Quality } from '../api'
-  import { downloads, layout, player, setMeteredDownloads, quickPicksCache, refreshDownloads, refreshRecent, savedPicks, refreshPlaylists, setAccountRadio, setQuality, setSongCacheLimit, setTheme, setAutoplay, setNormalize, showToast, ui, type ThemePref } from '../state.svelte'
+  import { downloads, layout, player, setMeteredDownloads, quickPicksCache, refreshDownloads, refreshRecent, savedPicks, refreshPlaylists, setAccountRadio, setQuality, setSongCacheLimit, setTheme, setAutoplay, setNormalize, showToast, ui, updates, checkUpdate, type ThemePref } from '../state.svelte'
 
   let lists = $state<AccountPlaylist[] | null>(null)
+  const version = __HUM_VERSION__
   $effect(() => {
     void ui.synced
     if (profile) api.accountPlaylists().then((l) => (lists = l)).catch(() => (lists = null))
@@ -273,6 +274,23 @@
 
   <section>
     <h2>Help</h2>
+    <div class="account lists">
+      <span class="who">
+        {#if updates.next}
+          <span class="ol">hum {updates.next.version} is out</span>
+          <span class="od">You have {version}. Update opens the new version on GitHub; your songs and settings stay.</span>
+        {:else}
+          <span class="ol">hum {version}</span>
+          <span class="od">{updates.checking ? 'Checking GitHub…' : updates.upToDate ? "You're on the latest version." : 'hum checks for a new version once a day.'}</span>
+        {/if}
+      </span>
+      {#if updates.next}
+        {@const u = updates.next}
+        <button class="quiet" onclick={() => api.openUpdate(u.url).catch((e) => showToast(String(e)))}>Update</button>
+      {:else}
+        <button class="quiet" disabled={updates.checking} onclick={() => checkUpdate(true)}>Check for updates</button>
+      {/if}
+    </div>
     <div class="account lists">
       <span class="who">
         <span class="ol">Report a problem</span>

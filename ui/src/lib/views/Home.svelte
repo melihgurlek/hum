@@ -90,10 +90,10 @@
 </script>
 
 <div class="page scroll">
-  {#if updates.next}
+  {#if updates.next && updates.next.version !== updates.dismissed}
     {@const u = updates.next}
     <div class="update" role="status">
-      <span class="ut"><strong>hum {u.version} is out</strong><span>Get the new version from GitHub. Your songs and settings stay.</span></span>
+      <span class="ut"><strong>hum {u.version} is out</strong><span>Get the new version from GitHub. Your songs and settings stay. It's also in Settings › Help.</span></span>
       <button class="go" onclick={() => api.openUpdate(u.url).catch(() => {})}>Update</button>
       <button class="later" onclick={dismissUpdate}>Not now</button>
     </div>
