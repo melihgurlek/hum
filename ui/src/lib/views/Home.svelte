@@ -169,7 +169,7 @@
   {/if}
 
   {#if shelves.length}
-    {#each shelves as shelf (shelf.title)}
+    {#each shelves as shelf, n (`${n} ${shelf.title}`)}
       <section>
         <div class="head">
           <h2>{shelf.title}</h2>
