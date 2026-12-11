@@ -42,8 +42,10 @@
     margin: -8px;
     border-radius: var(--r-lg);
   }
-  .card:hover {
-    background: var(--raised);
+  @media (hover: hover) {
+    .card:hover {
+      background: var(--raised);
+    }
   }
   .artwrap {
     position: relative;
@@ -97,9 +99,14 @@
     transform: translateY(4px);
     transition: opacity 0.15s, transform 0.15s;
   }
-  .card:hover .play,
   .play:focus-visible {
     opacity: 1;
     transform: none;
+  }
+  @media (hover: hover) {
+    .card:hover .play {
+      opacity: 1;
+      transform: none;
+    }
   }
 </style>

@@ -83,9 +83,13 @@
     content-visibility: auto;
     contain-intrinsic-size: auto 56px;
   }
-  .row:hover,
-  .row:focus-within {
+  .row:has(:focus-visible) {
     background: var(--raised);
+  }
+  @media (hover: hover) {
+    .row:hover {
+      background: var(--raised);
+    }
   }
   .main {
     display: block;
@@ -171,9 +175,13 @@
     position: relative;
     z-index: 1;
   }
-  .row:hover .tools,
-  .row:focus-within .tools {
+  .row:has(:focus-visible) .tools {
     opacity: 1;
+  }
+  @media (hover: hover) {
+    .row:hover .tools {
+      opacity: 1;
+    }
   }
   .tools :global(.tool) {
     width: 36px;
@@ -184,9 +192,11 @@
     justify-content: center;
     color: var(--muted);
   }
-  .tools :global(.tool:hover) {
-    color: var(--text);
-    background: var(--raised-2);
+  @media (hover: hover) {
+    .tools :global(.tool:hover) {
+      color: var(--text);
+      background: var(--raised-2);
+    }
   }
   /* Touch screens have no hover: keep the row's tools in reach. */
   /* Phone: covers and durations line up with the page's 16px gutter, not 8px inside it. */

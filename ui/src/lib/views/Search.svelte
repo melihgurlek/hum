@@ -348,9 +348,11 @@
     color: var(--muted);
     padding: 0 14px;
   }
-  .secondary:hover:not(:disabled) {
-    color: var(--text);
-    background: var(--raised);
+  @media (hover: hover) {
+    .secondary:hover:not(:disabled) {
+      color: var(--text);
+      background: var(--raised);
+    }
   }
   .rhead {
     display: flex;
@@ -366,8 +368,10 @@
     font-weight: 600;
     min-height: 44px;
   }
-  .link:hover {
-    color: var(--text);
+  @media (hover: hover) {
+    .link:hover {
+      color: var(--text);
+    }
   }
   .rlist {
     display: flex;
@@ -380,9 +384,13 @@
     border-radius: var(--r-md);
     padding-right: 8px;
   }
-  .rrow:hover,
-  .rrow:focus-within {
+  .rrow:has(:focus-visible) {
     background: var(--raised);
+  }
+  @media (hover: hover) {
+    .rrow:hover {
+      background: var(--raised);
+    }
   }
   .ropen {
     flex: 1;
@@ -425,13 +433,17 @@
     color: var(--muted);
     opacity: 0;
   }
-  .rrow:hover .x,
   .x:focus-visible {
     opacity: 1;
   }
-  .x:hover {
-    color: var(--text);
-    background: var(--raised-2);
+  @media (hover: hover) {
+    .rrow:hover .x {
+      opacity: 1;
+    }
+    .x:hover {
+      color: var(--text);
+      background: var(--raised-2);
+    }
   }
   .inline-link {
     display: inline;

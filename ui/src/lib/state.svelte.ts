@@ -692,6 +692,20 @@ export async function playRadio(track: Track) {
   }
 }
 
+/** Keep the song playing and fill Up next with songs like it. */
+export async function radioFromHere() {
+  const t = player.current
+  if (!t) return
+  player.from = `${t.title} radio`
+  player.radio = {}
+  try {
+    await api.radioFromCurrent()
+    showToast(`Up next: songs like ${t.title}`)
+  } catch (e) {
+    showToast(String(e))
+  }
+}
+
 /** Resolve a stream ahead of a likely click. Skipped in data saver to avoid wasted requests. */
 let hoverTimer: ReturnType<typeof setTimeout> | undefined
 export function hoverPrefetch(id: string) {

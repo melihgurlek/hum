@@ -274,8 +274,10 @@
     margin-left: -6px;
     border-radius: var(--r-sm);
   }
-  .name:hover {
-    background: var(--raised);
+  @media (hover: hover) {
+    .name:hover {
+      background: var(--raised);
+    }
   }
   .name-input {
     background: var(--surface);
@@ -337,9 +339,11 @@
     color: var(--muted);
     padding: 0 14px;
   }
-  .secondary:hover:not(:disabled) {
-    color: var(--text);
-    background: var(--raised);
+  @media (hover: hover) {
+    .secondary:hover:not(:disabled) {
+      color: var(--text);
+      background: var(--raised);
+    }
   }
   .danger {
     background: #c43c3c;
@@ -378,8 +382,10 @@
     padding: 0 2px;
     display: flex;
   }
-  .drag:hover .grip {
-    opacity: 1;
+  @media (hover: hover) {
+    .drag:hover .grip {
+      opacity: 1;
+    }
   }
   .rowwrap {
     flex: 1;

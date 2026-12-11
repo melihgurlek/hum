@@ -169,8 +169,10 @@
       opacity 0.25s,
       color 0.25s;
   }
-  .line:hover {
-    opacity: 0.85;
+  @media (hover: hover) {
+    .line:hover {
+      opacity: 0.85;
+    }
   }
   .line.past {
     opacity: 0.4;

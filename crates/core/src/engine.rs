@@ -1057,6 +1057,8 @@ impl Engine {
             let keep = (st.index + 1).min(st.queue.len());
             st.queue.truncate(keep);
             st.radio_seed = None;
+            st.radio_started = true;
+            st.radio_of.clear();
             st.unshuffled = None;
             st.repeat_queued = false;
             if st.next_loaded.take().is_some() {
@@ -1296,8 +1298,12 @@ impl Engine {
                         let st = self.0.state.lock().unwrap();
                         st.upcoming().filter(|_| st.requested_at.is_none())
                     };
-                    if let Some(i) = upcoming {
-                        let _ = self.play_index(i).await;
+                    match upcoming {
+                        Some(i) => {
+                            let _ = self.play_index(i).await;
+                        }
+                        // The queue ran out: show Play, not Pause.
+                        None => self.emit(Update::Paused { paused: true }),
                     }
                 }
                 PlayerEvent::Network { metered } => {

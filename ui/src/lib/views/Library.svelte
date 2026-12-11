@@ -143,9 +143,11 @@
     color: var(--muted);
     padding: 0 14px;
   }
-  .secondary:hover {
-    color: var(--text);
-    background: var(--raised);
+  @media (hover: hover) {
+    .secondary:hover {
+      color: var(--text);
+      background: var(--raised);
+    }
   }
   .pl {
     display: flex;
@@ -157,8 +159,10 @@
     border-radius: var(--r-md);
     text-align: left;
   }
-  .pl:hover {
-    background: var(--raised);
+  @media (hover: hover) {
+    .pl:hover {
+      background: var(--raised);
+    }
   }
   .new {
     width: 52px;

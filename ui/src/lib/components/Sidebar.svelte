@@ -89,8 +89,10 @@
     font-weight: 600;
     text-align: left;
   }
-  .link:hover {
-    color: var(--text);
+  @media (hover: hover) {
+    .link:hover {
+      color: var(--text);
+    }
   }
   .link.active {
     background: var(--raised);
@@ -117,9 +119,11 @@
     justify-content: center;
     color: var(--muted);
   }
-  .add:hover {
-    color: var(--text);
-    background: var(--raised);
+  @media (hover: hover) {
+    .add:hover {
+      color: var(--text);
+      background: var(--raised);
+    }
   }
   .mini.active {
     background: var(--raised);
@@ -155,8 +159,10 @@
     text-align: left;
     min-height: 44px;
   }
-  .mini:hover {
-    background: var(--raised);
+  @media (hover: hover) {
+    .mini:hover {
+      background: var(--raised);
+    }
   }
   .text {
     display: flex;

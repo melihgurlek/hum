@@ -242,8 +242,10 @@
     text-align: left;
     min-height: 48px;
   }
-  .item:hover {
-    background: var(--raised);
+  @media (hover: hover) {
+    .item:hover {
+      background: var(--raised);
+    }
   }
   .check {
     margin-left: auto;

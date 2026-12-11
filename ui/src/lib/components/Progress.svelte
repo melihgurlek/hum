@@ -114,7 +114,9 @@
   .knob.held {
     transform: scale(1.4);
   }
-  .track:hover .fill {
-    background: var(--accent, var(--accent-default));
+  @media (hover: hover) {
+    .track:hover .fill {
+      background: var(--accent, var(--accent-default));
+    }
   }
 </style>

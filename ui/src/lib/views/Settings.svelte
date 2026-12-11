@@ -424,8 +424,10 @@
     border-radius: var(--r-sm);
     cursor: pointer;
   }
-  .row:hover {
-    background: var(--raised);
+  @media (hover: hover) {
+    .row:hover {
+      background: var(--raised);
+    }
   }
   .row input {
     accent-color: var(--accent, var(--accent-default));
@@ -486,9 +488,11 @@
   .quiet {
     color: var(--muted);
   }
-  .quiet:hover {
-    color: var(--text);
-    background: var(--raised);
+  @media (hover: hover) {
+    .quiet:hover {
+      color: var(--text);
+      background: var(--raised);
+    }
   }
   .usage {
     display: flex;
