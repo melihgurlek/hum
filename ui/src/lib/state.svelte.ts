@@ -733,6 +733,26 @@ export async function playRadio(track: Track) {
   }
 }
 
+/** Play next (right after the song playing) or add to the queue (after what was queued
+ *  before). With nothing playing, they start playing. */
+export async function queueTracks(tracks: Track[], next: boolean) {
+  ui.addMenu = null
+  if (!tracks.length) return
+  const idle = !player.current
+  if (idle) {
+    player.from = null
+    player.radio = {}
+    player.radioOn = false
+  }
+  try {
+    await (next ? api.playNext(tracks) : api.addToQueue(tracks))
+    const what = tracks.length === 1 ? tracks[0].title : `${tracks.length} songs`
+    if (!idle) showToast(next ? `Playing next: ${what}` : `Added to queue: ${what}`)
+  } catch (e) {
+    showToast(String(e))
+  }
+}
+
 /** Keep the song playing and fill Up next with songs like it; on a radio already, stop it. */
 export async function radioFromHere() {
   const t = player.current

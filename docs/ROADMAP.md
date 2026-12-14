@@ -6,6 +6,7 @@ Updated in every PR. Newest done items at the top of each section.
 
 | PR | What |
 |---|---|
+| #95 | Queue actions: Play next and Add to queue in every song menu (an album's + queues the whole album); Up next songs can be dragged by a grip to move them and removed with × on desktop or a swipe left on the phone. Add to queue lines songs up after the current one and those queued before, ahead of radio |
 | #92 | ytmusic-rs back on upstream (sonorahq main merged into the fork, no force-push). Upstream's #21 fixes #91's stalled deciphering better; fork-only: QuickJS on Android, URL check past the first MB |
 | #91 | Songs YouTube refuses to the guest client play again: the deciphering solver is updated (yt-dlp/ejs 0.9.0) and a failed build is remembered for 10 minutes, instead of ~14 s and 230 MB per fallback |
 | #90 | Escape closes one layer at a time; plays of songs YouTube sent without a length keep the length mpv reported, so lists stop showing `–:––` |

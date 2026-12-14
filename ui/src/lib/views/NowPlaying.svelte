@@ -48,6 +48,7 @@
   let queueEl = $state<HTMLElement>()
   let tapped: string | undefined
   function tapRow(at: number) {
+    if (swallowClick) return void (swallowClick = false)
     if (at === player.index) return
     tapped = player.queue[at].id
     api.jump(at)
@@ -73,6 +74,131 @@
     queueMicrotask(() => toCurrent(true))
   })
   const motion = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1
+
+  // Editing Up next, songs still to come only: drag one by its grip to move it; × takes it out
+  // (a swipe left on a phone). The list changes here at once; the engine's queue follows.
+  let drag = $state<{ from: number; to: number; dy: number; h: number } | null>(null)
+  let dragCtx: { y0: number; s0: number; y: number; center: number; centers: [number, number][]; raf: number } | null = null
+  function gripDown(e: PointerEvent, at: number) {
+    if (e.button !== 0) return
+    e.preventDefault()
+    e.stopPropagation()
+    const item = (e.currentTarget as HTMLElement).closest<HTMLElement>('.qitem')
+    if (!queueEl || !item) return
+    try {
+      ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+    } catch {}
+    const top = queueEl.getBoundingClientRect().top - queueEl.scrollTop
+    const mid = (el: HTMLElement) => {
+      const r = el.getBoundingClientRect()
+      return r.top - top + r.height / 2
+    }
+    const centers = [...queueEl.querySelectorAll<HTMLElement>('.qitem[data-at]')]
+      .map((el) => [Number(el.dataset.at), mid(el)] as [number, number])
+      .filter(([i]) => i > player.index)
+    dragCtx = { y0: e.clientY, s0: queueEl.scrollTop, y: e.clientY, center: mid(item), centers, raf: 0 }
+    drag = { from: at, to: at, dy: 0, h: item.getBoundingClientRect().height + 2 }
+    dragCtx.raf = requestAnimationFrame(edgeScroll)
+  }
+  function dragUpdate() {
+    if (!drag || !dragCtx || !queueEl) return
+    const dy = dragCtx.y - dragCtx.y0 + queueEl.scrollTop - dragCtx.s0
+    const c = dragCtx.center + dy
+    let to = drag.from
+    for (const [i, ci] of dragCtx.centers) {
+      if (i > drag.from && c > ci) to = Math.max(to, i)
+      if (i < drag.from && c < ci) to = Math.min(to, i)
+    }
+    drag = { ...drag, dy, to }
+  }
+  // Held near the list's top or bottom edge, the list scrolls on.
+  function edgeScroll() {
+    if (!dragCtx || !queueEl) return
+    const r = queueEl.getBoundingClientRect()
+    const edge = 56
+    const v = dragCtx.y < r.top + edge ? -(r.top + edge - dragCtx.y) : dragCtx.y > r.bottom - edge ? dragCtx.y - (r.bottom - edge) : 0
+    if (v) queueEl.scrollTop += Math.max(-14, Math.min(14, v / 4))
+    dragUpdate()
+    dragCtx.raf = requestAnimationFrame(edgeScroll)
+  }
+  function gripMove(e: PointerEvent) {
+    if (!dragCtx) return
+    dragCtx.y = e.clientY
+    dragUpdate()
+  }
+  function gripUp() {
+    if (!drag || !dragCtx) return
+    cancelAnimationFrame(dragCtx.raf)
+    const { from, to } = drag
+    if (from !== to && player.queue[from]) {
+      const q = [...player.queue]
+      const [t] = q.splice(from, 1)
+      q.splice(to, 0, t)
+      player.queue = q
+      api.moveInQueue(from, to, t.id).catch(() => {})
+    }
+    drag = null
+    dragCtx = null
+  }
+  /** Where a row sits while another is dragged past it. */
+  function shift(at: number) {
+    if (!drag) return undefined
+    const { from, to, dy, h } = drag
+    if (at === from) return `translateY(${dy}px)`
+    if (from < to && at > from && at <= to) return `translateY(${-h}px)`
+    if (to < from && at >= to && at < from) return `translateY(${h}px)`
+    return undefined
+  }
+  function removeAt(at: number) {
+    const t = player.queue[at]
+    if (!t || at <= player.index) return
+    player.queue = player.queue.filter((_, i) => i !== at)
+    api.removeFromQueue(at, t.id).catch(() => {})
+  }
+  // Phone: swipe a song left to take it out of the queue.
+  let swipe = $state<{ at: number; dx: number; settling: boolean } | null>(null)
+  let sw: { x: number; y: number; on: boolean; w: number } | null = null
+  let swallowClick = false
+  function rowDown(e: PointerEvent, at: number) {
+    swallowClick = false
+    if (e.pointerType === 'mouse' || at <= player.index || drag) return
+    sw = { x: e.clientX, y: e.clientY, on: false, w: (e.currentTarget as HTMLElement).offsetWidth }
+  }
+  function rowMove(e: PointerEvent, at: number) {
+    if (!sw) return
+    const dx = e.clientX - sw.x
+    const dy = e.clientY - sw.y
+    if (!sw.on) {
+      if (Math.abs(dy) > 10) return void (sw = null)
+      if (dx > -10 || Math.abs(dx) < Math.abs(dy)) return
+      sw.on = true
+      try {
+        ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+      } catch {}
+    }
+    swipe = { at, dx: Math.min(0, dx), settling: false }
+  }
+  function rowUp(at: number) {
+    if (!sw) return
+    const { on, w } = sw
+    sw = null
+    if (!on || !swipe) return
+    swallowClick = true
+    if (swipe.dx < -w * 0.35) {
+      swipe = { at, dx: -w, settling: true }
+      setTimeout(() => {
+        removeAt(at)
+        swipe = null
+      }, 180)
+    } else {
+      swipe = { at, dx: 0, settling: true }
+      setTimeout(() => (swipe = null), 180)
+    }
+  }
+  function rowCancel() {
+    sw = null
+    if (swipe && !swipe.settling) swipe = null
+  }
 
   // Why each song is in Up next, from your listening history.
   let notes = $state<Record<string, TrackNote>>({})
@@ -221,7 +347,7 @@
     let dy = 0
     const start = (e: TouchEvent) => {
       const el = e.target as HTMLElement
-      list = ui.npSheet && layout.phone ? el.closest<HTMLElement>('.scroll') : null
+      list = ui.npSheet && layout.phone && !el.closest('.qgrip') ? el.closest<HTMLElement>('.scroll') : null
       y0 = e.touches[0].clientY
       t0 = performance.now()
       pulling = false
@@ -230,7 +356,7 @@
     const moveT = (e: TouchEvent) => {
       if (!list) return
       dy = e.touches[0].clientY - y0
-      if (!pulling && dy > 6 && list.scrollTop <= 0) pulling = true
+      if (!pulling && dy > 6 && list.scrollTop <= 0 && !sw?.on) pulling = true
       if (!pulling) return
       e.preventDefault()
       dragging = true
@@ -376,21 +502,39 @@
           </label>
           <div class="queue scroll" bind:this={queueEl}>
             {#each rows as { t: q, at, head, key } (key)}
-              <div class="qitem" animate:flip={{ duration: 260 * motion, easing: cubicOut }}>
+              {@const next = at > player.index}
+              <div class="qitem" class:lifted={drag?.from === at} class:shifting={!!drag && drag.from !== at} data-at={at}
+                style:transform={shift(at)} animate:flip={{ duration: 260 * motion, easing: cubicOut }}>
               {#if head}<p class="qhead">Autoplay: songs like {head}<span>Added because autoplay is on. Turn it off to stop when your queue ends.</span></p>{/if}
-              <button
-                class="qrow"
-                class:now={at === player.index}
-                class:past={at < player.index}
-                aria-current={at === player.index ? 'true' : undefined}
-                use:prefetchOnHover={q.id}
-                onclick={() => tapRow(at)}
-              >
-                {#if q.thumb}<img class="qart" src={img(q.thumb)} alt="" loading="lazy" />{:else}<div class="qart"></div>{/if}
-                <span class="qtext"><span class="ellipsis qt">{q.title}</span><span class="ellipsis qs">{artistLine(q)}</span></span>
-                <span class="why">{at === player.index ? 'Playing' : at > player.index ? why(q.id) : ''}</span>
-                <span class="qd">{fmtTime(q.duration)}</span>
-              </button>
+              <div class="qline">
+                {#if swipe?.at === at}<span class="qbin" aria-hidden="true"><Icon name="trash" size={18} />Remove</span>{/if}
+                <button
+                  class="qrow"
+                  class:now={at === player.index}
+                  class:past={at < player.index}
+                  class:settling={swipe?.at === at && swipe.settling}
+                  style:transform={swipe?.at === at && swipe.dx ? `translateX(${swipe.dx}px)` : undefined}
+                  aria-current={at === player.index ? 'true' : undefined}
+                  use:prefetchOnHover={q.id}
+                  onclick={() => tapRow(at)}
+                  onpointerdown={(e) => rowDown(e, at)}
+                  onpointermove={(e) => rowMove(e, at)}
+                  onpointerup={() => rowUp(at)}
+                  onpointercancel={rowCancel}
+                >
+                  {#if q.thumb}<img class="qart" src={img(q.thumb)} alt="" loading="lazy" />{:else}<div class="qart"></div>{/if}
+                  <span class="qtext"><span class="ellipsis qt">{q.title}</span><span class="ellipsis qs">{artistLine(q)}</span></span>
+                  <span class="why">{at === player.index ? 'Playing' : next ? why(q.id) : ''}</span>
+                  <span class="qd">{fmtTime(q.duration)}</span>
+                </button>
+                {#if next}
+                  <span class="qedit">
+                    <button class="qbtn desk-only" title="Remove from queue" aria-label="Remove {q.title} from queue" onclick={() => removeAt(at)}><Icon name="x" size={16} /></button>
+                    <button class="qbtn qgrip" title="Drag to move" aria-label="Move {q.title}"
+                      onpointerdown={(e) => gripDown(e, at)} onpointermove={gripMove} onpointerup={gripUp} onpointercancel={gripUp}><Icon name="grip" size={18} /></button>
+                  </span>
+                {/if}
+              </div>
               </div>
             {/each}
             {#if player.index + 1 >= player.queue.length}
@@ -954,6 +1098,109 @@
   }
   .qrow {
     transition: background 0.25s, opacity 0.25s;
+  }
+  .qline {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+  .qline .qrow {
+    flex: 1;
+    min-width: 0;
+  }
+  .qrow.settling {
+    transition: transform 0.18s ease-out;
+  }
+  /* Behind a song swiped left: what letting go does. */
+  .qbin {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    padding-right: 20px;
+    border-radius: var(--r-md);
+    background: #c0392b;
+    color: white;
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .qline:has(.qbin) .qrow {
+    background: var(--np-bg-2, var(--np-bg-2-default));
+  }
+  /* Desktop: remove and move show over the song's duration while the pointer is on it. */
+  .qedit {
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    translate: 0 -50%;
+    display: flex;
+    gap: 2px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.15s;
+  }
+  .qline:hover .qedit,
+  .qline:focus-within .qedit,
+  .lifted .qedit {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .qline:hover .qd,
+  .qline:hover .why,
+  .lifted .qd,
+  .lifted .why {
+    visibility: hidden;
+  }
+  .qbtn {
+    width: 30px;
+    height: 30px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    color: var(--np-muted);
+  }
+  .qbtn:hover {
+    color: var(--np-text);
+    background: color-mix(in srgb, var(--np-text) 10%, transparent);
+  }
+  .qgrip {
+    cursor: grab;
+    touch-action: none;
+  }
+  .lifted {
+    position: relative;
+    z-index: 2;
+  }
+  .lifted .qrow {
+    background: color-mix(in srgb, var(--np-text) 14%, var(--np-bg-2, var(--np-bg-2-default)));
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+  }
+  .lifted .qgrip {
+    cursor: grabbing;
+  }
+  .shifting {
+    transition: transform 0.15s ease-out;
+  }
+  /* Phone: the grip always shows, beside the song; a swipe left removes it. */
+  @media (max-width: 640px) {
+    .qedit {
+      position: static;
+      translate: none;
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .qline:hover .why {
+      visibility: visible;
+    }
+    .qbtn.desk-only {
+      display: none;
+    }
+    .qgrip {
+      width: 40px;
+      height: 44px;
+    }
   }
   /* The song you tapped, playing; the ones you skipped to get there. */
   .qrow.now {

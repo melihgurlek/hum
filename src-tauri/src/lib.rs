@@ -125,6 +125,28 @@ async fn jump(app: State<'_, App>, index: usize) -> Res<()> {
     app.engine.jump(index).await.map_err(err)
 }
 
+/// Play songs right after the current one.
+#[tauri::command]
+async fn play_next(app: State<'_, App>, tracks: Vec<Track>) -> Res<()> {
+    app.engine.play_next(tracks).await.map_err(err)
+}
+
+/// Add songs after the current one and those queued before them.
+#[tauri::command]
+async fn add_to_queue(app: State<'_, App>, tracks: Vec<Track>) -> Res<()> {
+    app.engine.add_to_queue(tracks).await.map_err(err)
+}
+
+#[tauri::command]
+fn remove_from_queue(app: State<'_, App>, index: usize, id: String) {
+    app.engine.remove_from_queue(index, &id);
+}
+
+#[tauri::command]
+fn move_in_queue(app: State<'_, App>, from: usize, to: usize, id: String) {
+    app.engine.move_in_queue(from, to, &id);
+}
+
 fn lib(app: &App) -> Res<Library> {
     app.engine.library().cloned().ok_or_else(|| "library unavailable".to_string())
 }
@@ -1016,6 +1038,10 @@ pub fn run() {
             next,
             previous,
             jump,
+            play_next,
+            add_to_queue,
+            remove_from_queue,
+            move_in_queue,
             toggle_pause,
             set_paused,
             seek,
