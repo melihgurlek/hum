@@ -6,6 +6,7 @@ Updated in every PR. Newest done items at the top of each section.
 
 | PR | What |
 |---|---|
+| #96 | Queue, the rest: Save the queue as a playlist (button by the Up next tab), and swipe a song right in any list to add it to the queue on the phone (not in Home's sideways shelves) |
 | #95 | Queue actions: Play next and Add to queue in every song menu (an album's + or a right-click on an album card queues the whole album); Up next songs can be dragged by a grip to move them and removed with × on desktop or a swipe left on the phone. Add to queue lines songs up after the current one and those queued before, ahead of radio |
 | #94 | Feature survey (`docs/FEATURE-SURVEY.md`): what Spotify, Apple Music, YouTube Music and about 25 open-source clients have, demand from GitHub 👍 and r/YoutubeMusic, each feature marked against hum. Next is reordered from it |
 | #92 | ytmusic-rs back on upstream (sonorahq main merged into the fork, no force-push). Upstream's #21 fixes #91's stalled deciphering better; fork-only: QuickJS on Android, URL check past the first MB |
@@ -89,25 +90,22 @@ Updated in every PR. Newest done items at the top of each section.
 Status 2026-12-14: ordered by the feature survey (`docs/FEATURE-SURVEY.md`, ranked gaps and
 evidence). Checks that are already running stay at the bottom.
 
-1. **Rest of the queue actions** (play next, add to queue, reorder and remove are in, #95):
-   save Up next as a playlist, and swipe a song row to queue it on the phone. Every app
-   surveyed has them (GitHub 159 👍 across 9 clients; r/YoutubeMusic "Please fix the queue").
-2. **Cheap basics**: share / copy link, save album, follow artist, and "Don't use this playlist
+1. **Cheap basics**: share / copy link, save album, follow artist, and "Don't use this playlist
    for recommendations" (for sleep and noise playlists; a 169-point r/YoutubeMusic comment).
-3. **Spike: hide AI-generated music.** The loudest complaint in r/YoutubeMusic in 2026 (six
+2. **Spike: hide AI-generated music.** The loudest complaint in r/YoutubeMusic in 2026 (six
    threads at 85-170). Find what signal exists (YouTube's "altered or synthetic" label, channel
    metadata, a shared list) before designing anything.
-4. **Gapless, then crossfade.** The official app has gapless but no crossfade. Measure what the
+3. **Gapless, then crossfade.** The official app has gapless but no crossfade. Measure what the
    engine change costs first: hum loads one song at a time.
-5. **Playlist sort and search inside a playlist** (GitHub's biggest cluster, 290 👍), then the
+4. **Playlist sort and search inside a playlist** (GitHub's biggest cluster, 290 👍), then the
    mini player / tray from Later (Reddit mini-player extensions at 109 and 101).
-6. Ongoing checks:
+5. Ongoing checks:
    - Listen to the new radio for a week (#74). If it still drifts off theme, mock up radio
      steering ("more like this", "not this artist today") before writing engine code.
    - **Flatpak** for Linux beyond Fedora (GitHub 125 👍 across clients).
    - **Test on Windows** (WebView2) by hand: sign-in, account sync, the song cache. And the
      song cache anywhere: seeking or skipping mid-song must discard the recording.
-7. Music memory (history as the product) waits: there's about a month of play history, so it
+6. Music memory (history as the product) waits: there's about a month of play history, so it
    would show little until a Google Takeout import exists.
 
 ## Later
