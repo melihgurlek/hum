@@ -31,6 +31,16 @@ failed, and the exact error output, so the main session can fix it.
      windows, so describe only the hum window.
    - MPRIS (once implemented): `playerctl -l` lists hum.
 
+4. Android, when the change touches `src-tauri`, `gen/android`, `crates/core` or the phone layout
+   - `scripts/phone status`. If it says no phone, report Android as unchecked and stop here.
+   - Install the APK the main session names (`scripts/phone install <apk>`), then
+     `scripts/phone check /tmp/hum-phone.png`: must exit 0 with `crashes: 0`. Read the screenshot
+     and describe the hum screen; delete it afterwards.
+   - Playback: `scripts/phone ui` to find a song, `scripts/phone tap-to-sound "<title>"` must print
+     PLAYING within a few seconds. Then `scripts/phone screen off`, wait 30 s, and
+     `scripts/phone status` must still say PLAYING.
+   - `scripts/phone logs` must show no `panicked` or `FATAL`.
+
 ## Notes
 - If the window is unstyled but the log is clean, the WebKit cache may hold stale modules:
   report it; the fix is deleting `~/.local/share/com.melihgurlek.hum/WebKitCache`.
