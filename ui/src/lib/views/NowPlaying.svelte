@@ -553,7 +553,7 @@
                   <span class="qedit">
                     <button class="qbtn desk-only" title="Remove from queue" aria-label="Remove {q.title} from queue" onclick={() => removeAt(at)}><Icon name="x" size={16} /></button>
                     <button class="qbtn qgrip" title="Drag to move" aria-label="Move {q.title}"
-                      onpointerdown={(e) => gripDown(e, at)} onpointermove={gripMove} onpointerup={gripUp} onpointercancel={gripUp}><Icon name="grip" size={18} /></button>
+                      onpointerdown={(e) => gripDown(e, at)} onpointermove={gripMove} onpointerup={gripUp} onpointercancel={gripUp} onlostpointercapture={gripUp}><Icon name="grip" size={18} /></button>
                   </span>
                 {/if}
               </div>
@@ -1164,14 +1164,18 @@
     pointer-events: none;
     transition: opacity 0.15s;
   }
+  /* Keyboard focus only: WebKit focuses a pressed button, which would leave them shown over
+     the duration after the pointer moves on. */
   .qline:hover .qedit,
-  .qline:focus-within .qedit,
+  .qline:has(:focus-visible) .qedit,
   .lifted .qedit {
     opacity: 1;
     pointer-events: auto;
   }
   .qline:hover .qd,
   .qline:hover .why,
+  .qline:has(:focus-visible) .qd,
+  .qline:has(:focus-visible) .why,
   .lifted .qd,
   .lifted .why {
     visibility: hidden;
@@ -1214,7 +1218,8 @@
       opacity: 1;
       pointer-events: auto;
     }
-    .qline:hover .why {
+    .qline:hover .why,
+    .qline:has(:focus-visible) .why {
       visibility: visible;
     }
     .qbtn.desk-only {
