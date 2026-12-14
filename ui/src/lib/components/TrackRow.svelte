@@ -106,7 +106,7 @@
   onmouseleave={hoverCancel}
   oncontextmenu={(e) => openAddMenu([track], e)}
 >
-  {#if dx || settling}<span class="queued" class:ready={dx >= QUEUE_AT} aria-hidden="true"><Icon name="queue" size={18} />Add to queue</span>{/if}
+  {#if dx || settling}<span class="queued" class:ready={dx >= QUEUE_AT} aria-hidden="true"><Icon name="queue" size={22} /></span>{/if}
   <!-- The play button stretches over the whole row (see .main::after); artist links sit above it. -->
   {#if number != null}
     <span class="num">{#if playing}<Playing />{:else}<span aria-hidden="true">{number}</span>{/if}</span>
@@ -163,20 +163,23 @@
   .row.settling > :not(.queued) {
     transition: translate 0.18s ease-out;
   }
+  /* Only as wide as the swipe: the gap the song leaves, with the queue icon in it. */
   .queued {
     position: absolute;
-    inset: 0;
+    inset: 4px auto 4px 0;
+    width: var(--dx, 0);
     z-index: -1;
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding-left: 18px;
+    justify-content: center;
+    overflow: hidden;
     border-radius: var(--r-md);
     background: var(--raised);
     color: var(--muted);
-    font-size: 13px;
-    font-weight: 700;
     transition: background 0.15s, color 0.15s;
+  }
+  .row.settling .queued {
+    transition: width 0.18s ease-out;
   }
   .queued.ready {
     background: var(--accent, var(--accent-default));
@@ -303,6 +306,11 @@
     .row {
       padding: 6px 8px;
       margin: 0 -8px;
+    }
+    /* ⋮ at the edge, where the thumb looks for it; the duration before it. */
+    .tools {
+      order: 1;
+      margin-right: -10px;
     }
   }
   @media (hover: none) {
