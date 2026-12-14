@@ -6,6 +6,7 @@ Updated in every PR. Newest done items at the top of each section.
 
 | PR | What |
 |---|---|
+| #95 | Queue actions: Play next and Add to queue in every song menu (an album's + or a right-click on an album card queues the whole album); Up next songs can be dragged by a grip to move them and removed with × on desktop or a swipe left on the phone. Add to queue lines songs up after the current one and those queued before, ahead of radio |
 | #94 | Feature survey (`docs/FEATURE-SURVEY.md`): what Spotify, Apple Music, YouTube Music and about 25 open-source clients have, demand from GitHub 👍 and r/YoutubeMusic, each feature marked against hum. Next is reordered from it |
 | #92 | ytmusic-rs back on upstream (sonorahq main merged into the fork, no force-push). Upstream's #21 fixes #91's stalled deciphering better; fork-only: QuickJS on Android, URL check past the first MB |
 | #91 | Songs YouTube refuses to the guest client play again: the deciphering solver is updated (yt-dlp/ejs 0.9.0) and a failed build is remembered for 10 minutes, instead of ~14 s and 230 MB per fallback |
@@ -88,9 +89,9 @@ Updated in every PR. Newest done items at the top of each section.
 Status 2026-12-14: ordered by the feature survey (`docs/FEATURE-SURVEY.md`, ranked gaps and
 evidence). Checks that are already running stay at the bottom.
 
-1. **Queue actions**: play next, add to queue, reorder, remove, swipe-to-queue on the phone,
-   save the queue as a playlist. Every app surveyed has them and hum has none (GitHub 159 👍
-   across 9 clients; r/YoutubeMusic "Please fix the queue").
+1. **Rest of the queue actions** (play next, add to queue, reorder and remove are in, #95):
+   save Up next as a playlist, and swipe a song row to queue it on the phone. Every app
+   surveyed has them (GitHub 159 👍 across 9 clients; r/YoutubeMusic "Please fix the queue").
 2. **Cheap basics**: share / copy link, save album, follow artist, and "Don't use this playlist
    for recommendations" (for sleep and noise playlists; a 169-point r/YoutubeMusic comment).
 3. **Spike: hide AI-generated music.** The loudest complaint in r/YoutubeMusic in 2026 (six

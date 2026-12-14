@@ -2,7 +2,7 @@
   import { api, artistLine, artistLinks, img, type Track } from '../api'
   import { fade, fly } from 'svelte/transition'
   import { cubicOut } from 'svelte/easing'
-  import { addToNewPlaylist, addToPlaylist, blockArtist, layout, openAlbum, openArtist, openArtistNamed, playRadio, refreshPlaylists, showToast, ui } from '../state.svelte'
+  import { addToNewPlaylist, addToPlaylist, blockArtist, layout, openAlbum, openArtist, openArtistNamed, playRadio, queueTracks, refreshPlaylists, showToast, ui } from '../state.svelte'
   import Icon from './Icon.svelte'
   import Mosaic from './Mosaic.svelte'
 
@@ -15,7 +15,7 @@
     if (!m) return { left: 0, top: 0 }
     const w = 280
     const one = m.tracks.length === 1 ? m.tracks[0] : null
-    const acts = one ? 64 + (2 + one.artists.length) * 44 : 0
+    const acts = 2 * 44 + (one ? 64 + (2 + one.artists.length) * 44 : 0)
     const h = Math.min(innerHeight - 16, 600, 176 + acts + ui.playlists.length * 52)
     return {
       left: Math.max(8, Math.min(m.x - w, window.innerWidth - w - 8)),
@@ -91,7 +91,11 @@
         {#if single.thumb}<img class="sart" src={img(single.thumb)} alt="" />{:else}<div class="sart"></div>{/if}
         <span class="text"><span class="ellipsis">{single.title}</span><span class="muted n ellipsis">{artistLine(single)}</span></span>
       </div>
-      <div class="acts">
+    {/if}
+    <div class="acts">
+      <button class="item act" onclick={() => ui.addMenu && queueTracks(ui.addMenu.tracks, true)}><Icon name="play-next" size={20} /><span>Play next</span></button>
+      <button class="item act" onclick={() => ui.addMenu && queueTracks(ui.addMenu.tracks, false)}><Icon name="queue" size={20} /><span>Add to queue</span></button>
+      {#if single}
         <button class="item act" onclick={() => act((t) => playRadio(t))}><Icon name="radio" size={20} /><span class="text"><span>Start radio</span><span class="muted n">Songs like this one, without end</span></span></button>
         {#each artistLinks(single) as a}
           <button class="item act" onclick={() => act(() => (a.id ? openArtist(a.id) : openArtistNamed(a.name)))}><Icon name="person" size={20} /><span class="ellipsis">Go to {a.name}</span></button>
@@ -99,8 +103,8 @@
         {#if single.album_id}
           <button class="item act" onclick={() => act((t) => openAlbum(t.album_id))}><Icon name="disc" size={20} /><span class="ellipsis">Go to {single.album ?? 'album'}</span></button>
         {/if}
-      </div>
-    {/if}
+      {/if}
+    </div>
     <div class="title">Add {count === 1 ? 'song' : `${count} songs`} to</div>
     <form class="new" onsubmit={(e) => (e.preventDefault(), create())}>
       <label for="np-name" class="sr">New playlist name</label>

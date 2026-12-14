@@ -103,6 +103,9 @@ struct State {
     /// Songs autoplay added since the last play, each with the title of the song it was radio
     /// for, so Now Playing can say where they came from and turning autoplay off can drop them.
     radio_of: HashMap<String, String>,
+    /// Songs added with Play next or Add to queue since the last play. Add to queue puts a
+    /// song after the run of these that follows the current song.
+    queued: std::collections::HashSet<String>,
     position: f64,
     retried: Option<String>,
     /// Songs skipped for errors since one last started: a run of them stops playback.
@@ -143,6 +146,53 @@ impl State {
             _ => queue.iter().position(is_current).unwrap_or(0),
         };
         self.queue = queue;
+    }
+
+    /// Put `tracks` in the queue at `at` (play next: right after the current song; add to
+    /// queue: after the songs queued before them). Under shuffle they go in the remembered order
+    /// too, after the current song, so turning shuffle off keeps them coming up next.
+    fn insert_queued(&mut self, tracks: Vec<Track>, next: bool) {
+        let start = (self.index + 1).min(self.queue.len());
+        let at = if next {
+            start
+        } else {
+            start + self.queue[start..].iter().take_while(|t| self.queued.contains(&t.id)).count()
+        };
+        for t in &tracks {
+            self.queued.insert(t.id.clone());
+            self.radio_of.remove(&t.id);
+        }
+        if let Some(original) = self.unshuffled.as_mut() {
+            let current = self.queue.get(self.index);
+            let i = current
+                .and_then(|c| original.iter().position(|t| t.id == c.id && t.title == c.title))
+                .map_or(original.len(), |i| i + 1);
+            original.splice(i..i, tracks.iter().cloned());
+        }
+        self.queue.splice(at..at, tracks);
+    }
+
+    /// Take the song at `index` out of the queue, if it is still `id` and isn't the one playing.
+    fn remove_at(&mut self, index: usize, id: &str) -> bool {
+        if index == self.index || self.queue.get(index).is_none_or(|t| t.id != id) {
+            return false;
+        }
+        self.queue.remove(index);
+        if index < self.index {
+            self.index -= 1;
+        }
+        true
+    }
+
+    /// Move an upcoming song (`from`, still `id`) to another upcoming place.
+    fn move_upcoming(&mut self, from: usize, to: usize, id: &str) -> bool {
+        let upcoming = |i: usize| i > self.index && i < self.queue.len();
+        if from == to || !upcoming(from) || !upcoming(to) || self.queue[from].id != id {
+            return false;
+        }
+        let t = self.queue.remove(from);
+        self.queue.insert(to, t);
+        true
     }
 
     /// The index that plays when the current song ends, under the repeat mode.
@@ -346,6 +396,7 @@ impl Engine {
                 radio_seed: None,
                 radio_started: false,
                 radio_of: HashMap::new(),
+                queued: Default::default(),
                 position: 0.0,
                 retried: None,
                 skipped: 0,
@@ -910,6 +961,7 @@ impl Engine {
             st.radio_seed = None;
             st.radio_started = radio;
             st.radio_of.clear();
+            st.queued.clear();
             st.next_loaded = None;
             st.unshuffled = None;
             if st.shuffle {
@@ -953,6 +1005,7 @@ impl Engine {
         st.radio_seed = None;
         st.radio_started = false;
         st.radio_of.clear();
+        st.queued.clear();
         st.next_loaded = None;
         drop(st);
         self.save_session(true);
@@ -1069,6 +1122,7 @@ impl Engine {
             st.radio_seed = None;
             st.radio_started = true;
             st.radio_of.clear();
+            st.queued.clear();
             st.unshuffled = None;
             st.repeat_queued = false;
             if st.next_loaded.take().is_some() {
@@ -1169,11 +1223,58 @@ impl Engine {
     /// Drop the upcoming tracks `keep` rejects (a blocked artist's); what has played and what is
     /// playing stay. Refills radio and the gapless next track if they changed.
     pub fn retain_upcoming(&self, keep: impl Fn(&Track) -> bool) {
-        let (tracks, index) = {
-            let mut st = self.0.state.lock().unwrap();
+        self.edit_queue(|st| {
             let i = st.index;
             let queue = std::mem::take(&mut st.queue);
             st.queue = queue.into_iter().enumerate().filter(|(j, t)| *j <= i || keep(t)).map(|(_, t)| t).collect();
+            true
+        });
+    }
+
+    /// Play `tracks` right after the current song. With nothing loaded, play them.
+    pub async fn play_next(&self, tracks: Vec<Track>) -> Result<()> {
+        self.queue_tracks(tracks, true).await
+    }
+
+    /// Add `tracks` after the current song and the songs queued before them, ahead of the rest
+    /// of what was picked and of radio. With nothing loaded, play them.
+    pub async fn add_to_queue(&self, tracks: Vec<Track>) -> Result<()> {
+        self.queue_tracks(tracks, false).await
+    }
+
+    async fn queue_tracks(&self, tracks: Vec<Track>, next: bool) -> Result<()> {
+        if tracks.is_empty() {
+            return Ok(());
+        }
+        if self.0.state.lock().unwrap().queue.is_empty() {
+            return self.play(tracks, 0).await;
+        }
+        self.edit_queue(|st| {
+            st.insert_queued(tracks, next);
+            true
+        });
+        Ok(())
+    }
+
+    /// Take an upcoming or played song out of the queue. `id` guards against an index that
+    /// moved meanwhile; the song playing stays.
+    pub fn remove_from_queue(&self, index: usize, id: &str) {
+        self.edit_queue(|st| st.remove_at(index, id));
+    }
+
+    /// Move an upcoming song to another place among the upcoming ones.
+    pub fn move_in_queue(&self, from: usize, to: usize, id: &str) {
+        self.edit_queue(|st| st.move_upcoming(from, to, id));
+    }
+
+    /// Change the queue with `f` (which says whether it did), then tell the UI, and redo the
+    /// gapless next track and radio if they no longer fit.
+    fn edit_queue(&self, f: impl FnOnce(&mut State) -> bool) {
+        let (tracks, index) = {
+            let mut st = self.0.state.lock().unwrap();
+            if !f(&mut st) {
+                return;
+            }
             let next = st.upcoming().and_then(|j| st.queue.get(j)).map(|t| t.id.clone());
             if st.next_loaded.is_some() && st.next_loaded != next {
                 st.next_loaded = None;
@@ -1630,6 +1731,7 @@ mod tests {
             radio_seed: None,
             radio_started: false,
             radio_of: HashMap::new(),
+            queued: Default::default(),
             position: 0.0,
             retried: None,
             skipped: 0,
@@ -1684,6 +1786,7 @@ mod tests {
             radio_seed: None,
             radio_started: false,
             radio_of: HashMap::new(),
+            queued: Default::default(),
             position: 0.0,
             retried: None,
             skipped: 0,
@@ -1733,6 +1836,7 @@ mod tests {
             radio_seed: None,
             radio_started: false,
             radio_of: HashMap::new(),
+            queued: Default::default(),
             position: 0.0,
             retried: None,
             skipped: 0,
@@ -1812,5 +1916,83 @@ mod tests {
             a.step_up();
         }
         assert_eq!(waits, [15, 30, 60, 120, 120]);
+    }
+
+    fn queue_state(ids: &str, index: usize) -> super::State {
+        let t = |id: char| super::Track {
+            id: id.to_string(),
+            title: id.to_string(),
+            artists: vec![],
+            artist_id: None,
+            artist_ids: vec![],
+            album: None,
+            album_id: None,
+            duration: None,
+            thumb: None,
+            cover: None,
+        };
+        super::State {
+            queue: ids.chars().map(t).collect(),
+            index,
+            autoplay: true,
+            repeat: super::Repeat::Off,
+            shuffle: false,
+            unshuffled: None,
+            repeat_queued: false,
+            requested_at: None,
+            play_seq: 0,
+            next_loaded: None,
+            radio_seed: None,
+            radio_started: false,
+            radio_of: HashMap::new(),
+            queued: Default::default(),
+            position: 0.0,
+            retried: None,
+            skipped: 0,
+            resume_at: None,
+            playing: None,
+            loaded_duration: None,
+        }
+    }
+
+    fn ids(q: &[super::Track]) -> String {
+        q.iter().map(|t| t.id.clone()).collect()
+    }
+
+    #[test]
+    fn queued_songs_line_up_after_the_current_one() {
+        let mut st = queue_state("abcd", 1);
+        let new = |s: &str| queue_state(s, 0).queue;
+        st.insert_queued(new("x"), false);
+        st.insert_queued(new("y"), false);
+        assert_eq!(ids(&st.queue), "abxycd", "add to queue keeps the order they were added in");
+        st.insert_queued(new("z"), true);
+        assert_eq!(ids(&st.queue), "abzxycd", "play next goes ahead of them");
+        st.index = 2;
+        st.insert_queued(new("w"), false);
+        assert_eq!(ids(&st.queue), "abzxywcd", "still after the queued run, once one has played");
+    }
+
+    #[test]
+    fn queued_songs_survive_unshuffle_in_place() {
+        let mut st = queue_state("abcdef", 1);
+        st.shuffle = true;
+        st.shuffle_upcoming();
+        st.insert_queued(queue_state("x", 0).queue, true);
+        assert_eq!(st.queue[2].id, "x");
+        st.unshuffle();
+        assert_eq!(ids(&st.queue), "abxcdef");
+    }
+
+    #[test]
+    fn remove_and_move_check_the_song() {
+        let mut st = queue_state("abcde", 2);
+        assert!(!st.remove_at(2, "c"), "the song playing stays");
+        assert!(!st.remove_at(3, "e"), "an index that moved is ignored");
+        assert!(st.remove_at(0, "a"));
+        assert_eq!((ids(&st.queue).as_str(), st.index), ("bcde", 1));
+        assert!(!st.move_upcoming(3, 0, "e"), "only among upcoming songs");
+        assert!(st.move_upcoming(3, 2, "e"));
+        assert_eq!(ids(&st.queue), "bced");
     }
 }
