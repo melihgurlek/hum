@@ -101,7 +101,9 @@
   const recentThumb = (r: Recent) => (r.kind === 'song' ? r.track.thumb : r.thumb)
 </script>
 
-<div class="page scroll" bind:this={page}>
+<!-- Touch-scrolling the results puts the keyboard away, as other phone apps do. -->
+<div class="page scroll" bind:this={page}
+  ontouchmove={(e) => document.activeElement === input && e.target !== input && input.blur()}>
   <div class="field">
     <Icon name="search" />
     <label for="q" class="sr">Search songs and artists</label>
