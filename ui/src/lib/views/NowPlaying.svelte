@@ -1087,6 +1087,13 @@
     display: flex;
     flex-direction: column;
     gap: 2px;
+    /* Clear of the scrollbar, which WebKitGTK draws over the content. */
+    padding-right: 12px;
+  }
+  @media (max-width: 640px) {
+    .queue {
+      padding-right: 0;
+    }
   }
   .qitem {
     display: flex;
@@ -1172,8 +1179,8 @@
     opacity: 1;
     pointer-events: auto;
   }
-  .qline:hover .qd,
-  .qline:hover .why,
+  .qline:has(.qedit):hover .qd,
+  .qline:has(.qedit):hover .why,
   .qline:has(:focus-visible) .qd,
   .qline:has(:focus-visible) .why,
   .lifted .qd,
@@ -1218,7 +1225,7 @@
       opacity: 1;
       pointer-events: auto;
     }
-    .qline:hover .why,
+    .qline:has(.qedit):hover .why,
     .qline:has(:focus-visible) .why {
       visibility: visible;
     }

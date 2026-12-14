@@ -1,6 +1,6 @@
 <script lang="ts">
   import { img, type AlbumCard } from '../api'
-  import { openAlbum, playAlbum } from '../state.svelte'
+  import { loadAlbum, openAddMenu, openAlbum, playAlbum, showToast } from '../state.svelte'
   import Icon from './Icon.svelte'
 
   // A playlist card passes its own `subtitle` and actions, since it has no page in hum.
@@ -18,9 +18,22 @@
           .filter(Boolean)
           .join(' · '),
   )
+  // Right-click (long-press on a phone): the album's songs in the song menu, to play next or
+  // queue. Playlist cards bring their own actions and have nothing to queue here.
+  async function menu(e: MouseEvent) {
+    if (onopen) return
+    e.preventDefault()
+    const at = { clientX: e.clientX, clientY: e.clientY }
+    try {
+      const a = await loadAlbum(album.id)
+      if (a.tracks.length) openAddMenu(a.tracks, new MouseEvent('contextmenu', at))
+    } catch (err) {
+      showToast(String(err))
+    }
+  }
 </script>
 
-<div class="card">
+<div class="card" role="group" oncontextmenu={menu}>
   <div class="artwrap">
     {#if album.thumb}<img class="cover art" src={img(album.thumb)} alt="" loading="lazy" />{:else}<div class="cover art"></div>{/if}
     <button class="play" aria-label={`Play ${album.title}`} title="Play" onclick={() => (onplay ? onplay() : playAlbum(album.id))}>
