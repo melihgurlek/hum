@@ -3,4 +3,5 @@
      tells the two apart on the home screen. -->
 <resources>
     <string name="app_name">hum dev</string>
+    <string name="main_activity_title">hum dev</string>
 </resources>
