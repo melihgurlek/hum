@@ -43,6 +43,21 @@
       return { t, at, key: keys[at], head: seed && seed !== prev ? seed : null }
     })
   })
+  /** Rows, with the autoplay heading as an item of its own above the first song of its run.
+   *  Keyed by its title and which run it heads, so it slides when its song moves. */
+  const items = $derived.by(() => {
+    const out: ({ key: string; at: number; head: string; t?: undefined } | { key: string; at: number; head: null; t: (typeof rows)[number]['t'] })[] = []
+    const runs = new Map<string, number>()
+    for (const r of rows) {
+      if (r.head) {
+        const n = runs.get(r.head) ?? 0
+        runs.set(r.head, n + 1)
+        out.push({ key: `head ${r.head} ${n}`, at: r.at, head: r.head })
+      }
+      out.push({ key: r.key, at: r.at, head: null, t: r.t })
+    }
+    return out
+  })
   /** Where the song playing came from: autoplay, else what was picked to play. */
   const playingFrom = $derived((player.current && player.radio[player.current.id] && `Autoplay: songs like ${player.radio[player.current.id]}`) || player.from || 'Your queue')
   let queueEl = $state<HTMLElement>()
@@ -501,11 +516,18 @@
             <input class="switch" type="checkbox" checked={ui.autoplay} onchange={(e) => setAutoplay(e.currentTarget.checked)} />
           </label>
           <div class="queue scroll" bind:this={queueEl}>
-            {#each rows as { t: q, at, head, key } (key)}
+            {#each items as item (item.key)}
+              {@const at = item.at}
               {@const next = at > player.index}
-              <div class="qitem" class:lifted={drag?.from === at} class:shifting={!!drag && drag.from !== at} data-at={at}
-                style:transform={shift(at)} animate:flip={{ duration: 260 * motion, easing: cubicOut }}>
-              {#if head}<p class="qhead">Autoplay: songs like {head}<span>Added because autoplay is on. Turn it off to stop when your queue ends.</span></p>{/if}
+              <!-- An autoplay heading is an item of its own: dragging the song under it leaves it
+                   in place, and it moves with that song when another is dragged past. -->
+              <div class="qitem" class:lifted={!item.head && drag?.from === at} class:shifting={!!drag && drag.from !== at}
+                data-at={item.head ? undefined : at} style:transform={item.head && drag?.from === at ? undefined : shift(at)}
+                animate:flip={{ duration: 260 * motion, easing: cubicOut }}>
+              {#if item.head}
+                <p class="qhead">Autoplay: songs like {item.head}<span>Added because autoplay is on. Turn it off to stop when your queue ends.</span></p>
+              {:else}
+              {@const q = item.t}
               <div class="qline">
                 {#if swipe?.at === at}<span class="qbin" aria-hidden="true"><Icon name="trash" size={18} />Remove</span>{/if}
                 <button
@@ -535,6 +557,7 @@
                   </span>
                 {/if}
               </div>
+              {/if}
               </div>
             {/each}
             {#if player.index + 1 >= player.queue.length}
