@@ -6,6 +6,19 @@ Updated in every PR. Newest done items at the top of each section.
 
 | PR | What |
 |---|---|
+| #92 | ytmusic-rs back on upstream (sonorahq main merged into the fork, no force-push). Upstream's #21 fixes #91's stalled deciphering better; fork-only: QuickJS on Android, URL check past the first MB |
+| #91 | Songs YouTube refuses to the guest client play again: the deciphering solver is updated (yt-dlp/ejs 0.9.0) and a failed build is remembered for 10 minutes, instead of ~14 s and 230 MB per fallback |
+| #90 | Escape closes one layer at a time; plays of songs YouTube sent without a length keep the length mpv reported, so lists stop showing `–:––` |
+| #89 | A song listed twice under one video id no longer freezes the album page, breaks Up next, or makes unshuffle replay songs |
+| #88 | Observe kit: `scripts/observe/hd.mjs` drives a sandboxed desktop hum while three observer agents (newcomer, power user, skeptic) critique it |
+| #87 | Home: two shelves with the same title no longer throw `each_key_duplicate` |
+| #86 | Sign-in reads cookies when YouTube's page starts loading, not after it finishes: the Windows peak was a 500 MB WebView2 process for music.youtube.com |
+| #84–#85 | Update notice: once a day hum asks GitHub for the latest release; a banner and a Settings › Help row open the right file per platform. A 404 (no release yet) means up to date |
+| #83 | Windows CI builds the installer only for tags (~3 of ~13.6 min per main push) |
+| #82 | v0.1.0 test fixes: Android sign-in stays in the app's page, a tapped song plays alone with autoplay songs labelled in Up next, touch feedback, Linux install |
+| #81 | `docs/RELEASE-CHECKLIST.md`: what to check by hand on each platform before publishing a draft release |
+| #80 | Settings › Help › Report a problem opens a prefilled GitHub issue with the log's warnings; panics go to the log; `scripts/downloads.sh` |
+| #79 | This roadmap through #78 and v0.1.0 |
 | v0.1.0 | First release (2026-12-02): Android APK signed with a release key, Windows installer built by CI from the tag, Fedora RPM. A `v*` tag builds the installer and attaches it to a draft release; the APK and RPM are added by hand |
 | #78 | Windows smoke test waits up to 90 s for the engine's first log line instead of a fixed 25 s; the fixed wait failed twice with hum up and no log yet |
 | #77 | README: measurements without naming other apps, the stale "under 3 % with the screen off" claim (offload era) replaced, downloads from Releases. Fedora RPM depends on `mpv-libs` |

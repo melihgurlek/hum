@@ -1,0 +1,221 @@
+#!/usr/bin/env bash
+# Drive and check hum on the phone over adb, so an agent can verify Android work without
+# asking Melih to tap, wait and report back. Run `scripts/phone help` for the commands.
+set -euo pipefail
+
+HUM=com.melihgurlek.hum
+UI_XML=/sdcard/hum-ui.xml
+
+die() { echo "phone: $*" >&2; exit 1; }
+
+need_device() {
+  local s
+  s=$(adb get-state 2>&1 || true)
+  case "$s" in
+    device) ;;
+    *unauthorized*) die "phone is connected but adb isn't authorized: accept the USB debugging prompt on it" ;;
+    *) die "no phone over adb (adb get-state: $s)" ;;
+  esac
+}
+
+pid_of() { adb shell pidof "${1:-$HUM}" 2>/dev/null | tr -d '\r' || true; }
+
+# PlaybackState code of a package's media session: 3 = PLAYING, 2 = PAUSED, empty = no session.
+session_state() {
+  adb shell dumpsys media_session 2>/dev/null | tr -d '\r' | awk -v pkg="${1:-$HUM}" '
+    /package=/ { split($0, a, "package="); split(a[2], b, /[ ,]/); cur = b[1] }
+    /state=PlaybackState \{state=/ && cur == pkg {
+      sub(/.*state=PlaybackState \{state=/, ""); sub(/[^0-9].*/, ""); print; exit }'
+}
+
+# Centre of the first on-screen element whose text or content-desc matches; exact match wins.
+find_xy() {
+  adb shell uiautomator dump "$UI_XML" >/dev/null 2>&1 || die "uiautomator dump failed (screen locked?)"
+  adb exec-out cat "$UI_XML" | python3 -I -c '
+import re, sys, xml.etree.ElementTree as ET
+q = sys.argv[1].lower()
+nodes = [n for n in ET.fromstring(sys.stdin.read()).iter("node")]
+def label(n): return " ".join(filter(None, [n.get("text"), n.get("content-desc")])).strip()
+hits = [n for n in nodes if label(n).lower() == q] or [n for n in nodes if q in label(n).lower()]
+if not hits: sys.exit(1)
+x1, y1, x2, y2 = map(int, re.findall(r"\d+", hits[0].get("bounds")))
+print((x1 + x2) // 2, (y1 + y2) // 2)
+' "$1"
+}
+
+cmd_status() {
+  need_device
+  echo "device:   $(adb shell getprop ro.product.model | tr -d '\r'), Android $(adb shell getprop ro.build.version.release | tr -d '\r')"
+  echo "screen:   $(adb shell dumpsys power | tr -d '\r' | grep -o 'mWakefulness=[A-Za-z]*' | head -1 | cut -d= -f2)"
+  echo "top:      $(adb shell dumpsys activity activities | tr -d '\r' | grep -m1 -o 'topResumedActivity=[^ ]* [^ ]* [^ ]*' | awk '{print $3}')"
+  echo "hum pid:  $(pid_of || true)"
+  echo "hum play: $(session_state "$HUM" | sed 's/^3$/PLAYING/;s/^2$/PAUSED/;s/^$/no session/')"
+}
+
+cmd_install() {
+  need_device
+  [ -f "${1:-}" ] || die "usage: phone install <path/to/hum.apk>"
+  adb install -r "$1" | tail -1
+}
+
+cmd_launch() {
+  need_device
+  adb shell monkey -p "${1:-$HUM}" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+  for _ in $(seq 20); do [ -n "$(pid_of "${1:-$HUM}")" ] && { echo "running, pid $(pid_of "${1:-$HUM}")"; return; }; sleep 0.5; done
+  die "${1:-$HUM} did not start"
+}
+
+cmd_tap() {
+  need_device
+  [ -n "${1:-}" ] || die "usage: phone tap <text or content-desc>"
+  local xy
+  xy=$(find_xy "$1") || die "nothing on screen matches \"$1\" (try: phone ui)"
+  adb shell input tap $xy
+  echo "tapped \"$1\" at $xy"
+}
+
+cmd_ui() {
+  need_device
+  adb shell uiautomator dump "$UI_XML" >/dev/null 2>&1 || die "uiautomator dump failed"
+  adb exec-out cat "$UI_XML" | python3 -I -c '
+import sys, xml.etree.ElementTree as ET
+for n in ET.fromstring(sys.stdin.read()).iter("node"):
+    t = " | ".join(filter(None, [n.get("text"), n.get("content-desc")])).strip()
+    if t: print(("* " if n.get("clickable") == "true" else "  ") + t[:80], n.get("bounds"))'
+}
+
+cmd_type() {
+  need_device
+  adb shell input text "$(printf '%s' "$*" | sed 's/ /%s/g')"
+}
+
+cmd_key() { need_device; adb shell input keyevent "KEYCODE_${1^^}"; }
+
+cmd_shot() {
+  need_device
+  [ -n "${1:-}" ] || die "usage: phone shot <out.png>"
+  adb exec-out screencap -p > "$1"
+  echo "$1"
+}
+
+cmd_wait_playing() {
+  need_device
+  local pkg=${1:-$HUM} timeout=${2:-20} start
+  start=$(date +%s.%N)
+  while :; do
+    [ "$(session_state "$pkg")" = 3 ] && { printf 'PLAYING after %.2f s\n' "$(echo "$(date +%s.%N) - $start" | bc)"; return; }
+    [ "$(echo "$(date +%s.%N) - $start > $timeout" | bc)" = 1 ] && die "$pkg not PLAYING after ${timeout}s (state: $(session_state "$pkg"))"
+    sleep 0.1
+  done
+}
+
+# Tap an element and time until the package's media session reports PLAYING.
+cmd_tap_to_sound() {
+  [ -n "${1:-}" ] || die "usage: phone tap-to-sound <text> [package]"
+  need_device
+  local xy
+  xy=$(find_xy "$1") || die "nothing on screen matches \"$1\""
+  adb shell input tap $xy
+  cmd_wait_playing "${2:-$HUM}" 20
+}
+
+# CPU (% of one core, from /proc/<pid>/stat) and PSS memory of a package over N seconds.
+cmd_sample() {
+  need_device
+  local pkg=${1:-$HUM} secs=${2:-60} pid t0 t1 tck
+  pid=$(pid_of "$pkg"); [ -n "$pid" ] || die "$pkg is not running"
+  tck=$(adb shell getconf CLK_TCK 2>/dev/null | tr -d '\r'); tck=${tck:-100}
+  t0=$(adb shell cat /proc/$pid/stat | tr -d '\r' | awk '{print $14 + $15}')
+  sleep "$secs"
+  [ "$(pid_of "$pkg")" = "$pid" ] || die "$pkg restarted or died during the sample"
+  t1=$(adb shell cat /proc/$pid/stat | tr -d '\r' | awk '{print $14 + $15}')
+  echo "$pkg over ${secs}s: CPU $(echo "scale=1; ($t1 - $t0) * 100 / $tck / $secs" | bc) %," \
+       "PSS $(adb shell dumpsys meminfo "$pkg" | tr -d '\r' | awk '/TOTAL PSS:/ {printf "%d MB", $3/1024; exit} /^ *TOTAL / {printf "%d MB", $2/1024; exit}')"
+}
+
+# Crashes and errors: hum's own log lines, Rust panics and Java crashes.
+cmd_logs() {
+  need_device
+  local pid
+  pid=$(pid_of)
+  {
+    adb logcat -d -b crash 2>/dev/null
+    [ -n "$pid" ] && adb logcat -d --pid="$pid" '*:W' 2>/dev/null
+  } | tr -d '\r' | grep -iE 'hum|panick|FATAL|AndroidRuntime|E/|W/' | tail -n "${1:-60}" || true
+}
+
+cmd_recents_close() {
+  need_device
+  local w h
+  read -r w h < <(adb shell wm size | tr -d '\r' | grep -o '[0-9]*x[0-9]*' | tail -1 | tr x ' ')
+  adb shell input keyevent KEYCODE_APP_SWITCH; sleep 1.2
+  adb shell input swipe $((w / 2)) $((h / 2)) $((w / 2)) $((h / 10)) 200; sleep 1
+  adb shell input keyevent KEYCODE_HOME
+  echo "swiped the front card away in Recents; hum pid now: $(pid_of || true), play: $(session_state)"
+}
+
+cmd_screen() {
+  need_device
+  case "${1:-}" in
+    off) adb shell input keyevent KEYCODE_SLEEP ;;
+    on) adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard 2>/dev/null || true ;;
+    *) die "usage: phone screen on|off (a PIN lock still needs Melih)" ;;
+  esac
+}
+
+# Smoke check after installing a build: starts, stays up, no crash, screenshot to look at.
+cmd_check() {
+  need_device
+  local out=${1:-/tmp/hum-phone.png} crashes
+  adb logcat -c
+  adb shell am force-stop "$HUM"
+  cmd_launch >/dev/null
+  sleep 5
+  [ -n "$(pid_of)" ] || { cmd_logs 80; die "hum died within 5 s of launch"; }
+  adb exec-out screencap -p > "$out"
+  crashes=$(adb logcat -d -b crash 2>/dev/null | tr -d '\r' | grep -cE 'FATAL|panicked' || true)
+  cmd_status
+  echo "crashes:  $crashes"
+  echo "shot:     $out (look at it; delete it after)"
+  [ "$crashes" = 0 ] || { cmd_logs 80; exit 1; }
+}
+
+case "${1:-help}" in
+  status) cmd_status ;;
+  install) shift; cmd_install "$@" ;;
+  launch) shift; cmd_launch "$@" ;;
+  ui) cmd_ui ;;
+  tap) shift; cmd_tap "$*" ;;
+  type) shift; cmd_type "$@" ;;
+  key) shift; cmd_key "$@" ;;
+  shot) shift; cmd_shot "$@" ;;
+  wait-playing) shift; cmd_wait_playing "$@" ;;
+  tap-to-sound) shift; cmd_tap_to_sound "$@" ;;
+  sample) shift; cmd_sample "$@" ;;
+  logs) shift; cmd_logs "$@" ;;
+  recents-close) cmd_recents_close ;;
+  screen) shift; cmd_screen "$@" ;;
+  check) shift; cmd_check "$@" ;;
+  *) cat <<'EOF'
+scripts/phone: drive and check hum on the phone over adb
+
+  check [out.png]            force-stop, launch, 5 s, crash check, status, screenshot
+  status                     device, screen, top activity, hum pid and playback state
+  install <apk>              adb install -r
+  launch [pkg]               start an app from its launcher entry, wait for its pid
+  ui                         list on-screen text and content-desc (* = clickable) with bounds
+  tap <text>                 tap the element with that text or content-desc
+  type <text>                type into the focused field
+  key <name>                 keyevent, e.g. back, home, media_next, media_play_pause
+  shot <out.png>             screenshot
+  wait-playing [pkg] [secs]  wait for the media session to report PLAYING, print how long
+  tap-to-sound <text> [pkg]  tap, then time until PLAYING
+  sample [pkg] [secs]        CPU % of one core and PSS memory over secs (default 60)
+  logs [n]                   last n warning/error lines from hum and the crash buffer
+  recents-close              swipe hum away in Recents, report whether it still plays
+  screen on|off              wake or sleep the screen (a PIN lock still needs Melih)
+
+pkg defaults to com.melihgurlek.hum. Works for other apps too (Metrolist, SimpMusic).
+EOF
+  ;;
+esac

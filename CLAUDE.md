@@ -15,6 +15,20 @@ Desktop UI can be checked in Chrome (vite on :5174 with a stubbed Tauri). The ph
 a 412x891 viewport or the phone itself (`adb exec-out screencap -p`); safe-area insets only show
 on the phone.
 
+## Checking on the phone yourself
+
+`scripts/phone` drives the phone over adb: `check` after installing a build (launch, crash check,
+screenshot), `tap <text>` / `ui` to work the UI, `tap-to-sound`, `wait-playing`, `sample` (CPU and
+memory), `recents-close`, `logs`. Run `scripts/phone help`. Use it before asking Melih to tap,
+play or report back; ask him only for what it can't do (a PIN unlock, listening for how it sounds,
+a Bluetooth device). If the phone isn't connected, say what is unchecked on Android.
+
+## Where we are
+
+`docs/ROADMAP.md` is the state between sessions. On "where were we" or "continue", read its Next
+and Known issues sections and `docs/TODO.md` (Melih's own bug list from daily use). Every PR adds
+its row at the top of Done, and moves or rewrites Next items it changes, in that same PR.
+
 ## Judgment
 
 - Challenge his ideas, bug reports and priorities when you think otherwise, before building.
