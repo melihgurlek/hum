@@ -503,6 +503,8 @@
           <button role="tab" aria-selected={tab === 'next'} class:sel={tab === 'next' && (ui.npSheet || !layout.phone)} onclick={() => pickTab('next')}><span class="trim">Up next</span></button>
           <button role="tab" aria-selected={tab === 'lyrics'} class:sel={tab === 'lyrics' && (ui.npSheet || !layout.phone)} onclick={() => pickTab('lyrics')}><span class="trim">Lyrics</span></button>
           <span class="spacer"></span>
+          <button class="save" title="Save the queue as a playlist" aria-label="Save the queue as a playlist"
+            onclick={(e) => openAddMenu(player.queue, e, true)}><Icon name="playlist-add" size={20} /></button>
           <label class="auto desk-only">
             Autoplay
             <input class="switch" type="checkbox" checked={ui.autoplay} onchange={(e) => setAutoplay(e.currentTarget.checked)} />
@@ -1009,6 +1011,12 @@
     .tabs .spacer {
       display: none;
     }
+    .tabs:has(.save) {
+      grid-template-columns: 1fr 1fr auto;
+    }
+    .tabs button.save {
+      width: 40px;
+    }
     .tabs button {
       width: 100%;
       display: flex;
@@ -1064,6 +1072,18 @@
     color: var(--np-muted);
     /* With the sheet's slide, not before it. */
     transition: background 0.28s, color 0.28s;
+  }
+  .tabs button.save {
+    width: 40px;
+    padding: 0;
+    display: grid;
+    place-items: center;
+  }
+  @media (hover: hover) {
+    .tabs button.save:hover {
+      color: var(--np-text);
+      background: color-mix(in srgb, var(--np-text) 10%, transparent);
+    }
   }
   .tabs button.sel {
     background: var(--np-text);

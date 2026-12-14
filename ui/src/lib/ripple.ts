@@ -100,6 +100,9 @@ function down(e: PointerEvent) {
 function show(hit: HTMLElement, el: HTMLElement, at: { x: number; y: number }) {
   const box = el.getBoundingClientRect()
   if (!box.width || !box.height) return
+  // A tap on a backdrop (outside a menu, to close it) is not a press of anything: a ripple
+  // there washed over the whole screen.
+  if (box.width * box.height > 0.5 * innerWidth * innerHeight) return
   const style = getComputedStyle(el)
   let radius = el === hit ? style.borderRadius : getComputedStyle(hit, '::after').borderRadius
   // A square-cornered control (a text link, a tab) gets soft corners: a hard-edged box looked

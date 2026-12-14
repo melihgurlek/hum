@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The dev build installs beside the real app (applicationIdSuffix ".debug"); its own name
+     tells the two apart on the home screen. -->
+<resources>
+    <string name="app_name">hum dev</string>
+    <string name="main_activity_title">hum dev</string>
+</resources>

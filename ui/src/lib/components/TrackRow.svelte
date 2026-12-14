@@ -1,6 +1,6 @@
 <script lang="ts">
   import { artistLine, artistLinks, fmtTime, img, type Track } from '../api'
-  import { hoverCancel, hoverPrefetch, layout, openAddMenu, player, touchPrefetch } from '../state.svelte'
+  import { hoverCancel, hoverPrefetch, layout, openAddMenu, player, queueTracks, touchPrefetch } from '../state.svelte'
   import Icon from './Icon.svelte'
   import ArtistLinks from './ArtistLinks.svelte'
   import Playing from './Playing.svelte'
@@ -14,6 +14,7 @@
     number,
     showDuration = true,
     actions,
+    swipe = true,
   }: {
     track: Track
     onplay: () => void
@@ -26,14 +27,78 @@
     showDuration?: boolean
     /** Extra buttons shown on hover, after "Add to playlist" (e.g. Remove). */
     actions?: Snippet
+    /** Phone: swipe right to add to the queue. Off in lists that scroll sideways. */
+    swipe?: boolean
   } = $props()
 
   const playing = $derived(player.current?.id === track.id)
+
+  // Phone: swipe the song right to add it to the queue. The first 10 px pick the direction, so
+  // scrolling the list and tapping still work; the screen's edges belong to Android's back.
+  const QUEUE_AT = 80
+  let dx = $state(0)
+  let settling = $state(false)
+  let sw: { x: number; y: number; on: boolean } | null = null
+  let swallow = false
+  function down(e: PointerEvent) {
+    swallow = false
+    if (!swipe || e.pointerType === 'mouse' || e.clientX < 24 || e.clientX > innerWidth - 24) return
+    sw = { x: e.clientX, y: e.clientY, on: false }
+  }
+  function move(e: PointerEvent) {
+    if (!sw) return
+    const mx = e.clientX - sw.x
+    const my = e.clientY - sw.y
+    if (!sw.on) {
+      if (Math.abs(my) > 10) return void (sw = null)
+      if (mx < 10 || mx < Math.abs(my)) return
+      sw.on = true
+      try {
+        ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+      } catch {}
+    }
+    settling = false
+    clearTimeout(settleTimer)
+    // Past the mark it drags slower, so it reads as "that's enough".
+    dx = mx <= QUEUE_AT ? Math.max(0, mx) : QUEUE_AT + (mx - QUEUE_AT) * 0.3
+  }
+  function up() {
+    if (!sw) return
+    const on = sw.on
+    sw = null
+    if (!on) return
+    swallow = true
+    if (dx >= QUEUE_AT) queueTracks([track], false)
+    settle()
+  }
+  function cancel() {
+    sw = null
+    settle()
+  }
+  let settleTimer: ReturnType<typeof setTimeout> | undefined
+  function settle() {
+    settling = true
+    dx = 0
+    clearTimeout(settleTimer)
+    settleTimer = setTimeout(() => (settling = false), 200)
+  }
+  function play() {
+    if (swallow) return void (swallow = false)
+    onplay()
+  }
 </script>
 
 <div
   class="row"
   class:playing
+  class:swipe={swipe && layout.phone}
+  class:settling
+  class:moving={dx !== 0 || settling}
+  style:--dx={dx ? `${dx}px` : undefined}
+  onpointerdown={down}
+  onpointermove={move}
+  onpointerup={up}
+  onpointercancel={cancel}
   role="group"
   aria-label={`${track.title} by ${artistLine(track)}`}
   onmouseenter={() => hoverPrefetch(track.id)}
@@ -41,6 +106,7 @@
   onmouseleave={hoverCancel}
   oncontextmenu={(e) => openAddMenu([track], e)}
 >
+  {#if dx || settling}<span class="queued" class:ready={dx >= QUEUE_AT} aria-hidden="true"><Icon name="queue" size={22} /></span>{/if}
   <!-- The play button stretches over the whole row (see .main::after); artist links sit above it. -->
   {#if number != null}
     <span class="num">{#if playing}<Playing />{:else}<span aria-hidden="true">{number}</span>{/if}</span>
@@ -55,7 +121,7 @@
     </span>
   {/if}
   <span class="text">
-    <button class="main title ellipsis" onclick={onplay} aria-label={`Play ${track.title} by ${artistLine(track)}`}>{track.title}</button>
+    <button class="main title ellipsis" onclick={play} aria-label={`Play ${track.title} by ${artistLine(track)}`}>{track.title}</button>
     {#if detail !== ''}<span class="sub ellipsis">{#if detail != null}{detail}{:else if layout.phone}{artistLine(track)}{suffix ?? ''}{:else}<ArtistLinks artists={artistLinks(track)} />{suffix ?? ''}{/if}</span>{/if}
   </span>
   <span class="tools">
@@ -82,6 +148,42 @@
     /* Off-screen rows in long lists (liked songs, history) skip layout and paint. */
     content-visibility: auto;
     contain-intrinsic-size: auto 56px;
+  }
+  /* Swiping: the song slides right over what letting go does. */
+  .row.swipe {
+    touch-action: pan-y;
+    /* Its own stacking context, so the strip behind (z-index -1) stays inside the row. */
+    isolation: isolate;
+  }
+  /* Only while moving: any translate makes each child the containing block of .main::after,
+     which would shrink the row's tap area to the title. */
+  .row.moving > :not(.queued) {
+    translate: var(--dx, 0) 0;
+  }
+  .row.settling > :not(.queued) {
+    transition: translate 0.18s ease-out;
+  }
+  /* Only as wide as the swipe: the gap the song leaves, with the queue icon in it. */
+  .queued {
+    position: absolute;
+    inset: 4px auto 4px 0;
+    width: var(--dx, 0);
+    z-index: -1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border-radius: var(--r-md);
+    background: var(--raised);
+    color: var(--muted);
+    transition: background 0.15s, color 0.15s;
+  }
+  .row.settling .queued {
+    transition: width 0.18s ease-out;
+  }
+  .queued.ready {
+    background: var(--accent, var(--accent-default));
+    color: var(--on-accent);
   }
   .row:has(:focus-visible) {
     background: var(--raised);
@@ -204,6 +306,11 @@
     .row {
       padding: 6px 8px;
       margin: 0 -8px;
+    }
+    /* ⋮ at the edge, where the thumb looks for it; the duration before it. */
+    .tools {
+      order: 1;
+      margin-right: -10px;
     }
   }
   @media (hover: none) {
