@@ -15,7 +15,7 @@
     if (!m) return { left: 0, top: 0 }
     const w = 280
     const one = m.tracks.length === 1 ? m.tracks[0] : null
-    const acts = 2 * 44 + (one ? 64 + (2 + one.artists.length) * 44 : 0)
+    const acts = (m.queue ? 0 : 2 * 44) + (one ? 64 + (2 + one.artists.length) * 44 : 0)
     const h = Math.min(innerHeight - 16, 600, 176 + acts + ui.playlists.length * 52)
     return {
       left: Math.max(8, Math.min(m.x - w, window.innerWidth - w - 8)),
@@ -35,7 +35,7 @@
   let holding = $state<Map<number, number>>(new Map())
   $effect(() => {
     holding = new Map()
-    const t = ui.addMenu?.tracks.length === 1 ? ui.addMenu.tracks[0] : null
+    const t = ui.addMenu?.tracks.length === 1 && !ui.addMenu.queue ? ui.addMenu.tracks[0] : null
     if (!t) return
     api.playlistsWith(t.id).then((r) => (holding = new Map(r))).catch(() => {})
   })
@@ -71,7 +71,7 @@
   }
   const count = $derived(ui.addMenu?.tracks.length ?? 0)
   // One song: offer to keep its artist out of radio.
-  const single = $derived(ui.addMenu?.tracks.length === 1 ? ui.addMenu.tracks[0] : null)
+  const single = $derived(ui.addMenu?.tracks.length === 1 && !ui.addMenu.queue ? ui.addMenu.tracks[0] : null)
 </script>
 
 <!-- Capture runs before Now Playing's Escape: one press closes the menu, not what's behind it. -->
@@ -92,6 +92,7 @@
         <span class="text"><span class="ellipsis">{single.title}</span><span class="muted n ellipsis">{artistLine(single)}</span></span>
       </div>
     {/if}
+    {#if !ui.addMenu.queue}
     <div class="acts">
       <button class="item act" onclick={() => ui.addMenu && queueTracks(ui.addMenu.tracks, true)}><Icon name="play-next" size={20} /><span>Play next</span></button>
       <button class="item act" onclick={() => ui.addMenu && queueTracks(ui.addMenu.tracks, false)}><Icon name="queue" size={20} /><span>Add to queue</span></button>
@@ -105,7 +106,8 @@
         {/if}
       {/if}
     </div>
-    <div class="title">Add {count === 1 ? 'song' : `${count} songs`} to</div>
+    {/if}
+    <div class="title">{ui.addMenu.queue ? `Save the queue (${count} ${count === 1 ? 'song' : 'songs'}) to` : `Add ${count === 1 ? 'song' : `${count} songs`} to`}</div>
     <form class="new" onsubmit={(e) => (e.preventDefault(), create())}>
       <label for="np-name" class="sr">New playlist name</label>
       <input id="np-name" bind:value={name} placeholder="New playlist" autocomplete="off" />
