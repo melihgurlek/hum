@@ -16,7 +16,7 @@ CI's Windows smoke test only proves the engine starts. It doesn't play sound or 
 - [ ] Download a short playlist, go offline, and play from it.
 - [ ] Settings › Report a problem opens the browser on a prefilled issue whose first line shows the right version and platform.
 - [ ] Quit and reopen: the queue and position come back.
-- [ ] From 0.2 on: installing over the previous release keeps the library, history and sign-in.
+- [ ] From 0.1.1 on: the previous release shows the update notice on Home; installing over it keeps the library, history and sign-in.
 
 ## Android (`hum-X.Y.Z-android.apk`)
 
