@@ -6,6 +6,7 @@ Updated in every PR. Newest done items at the top of each section.
 
 | PR | What |
 |---|---|
+| #PR | One radio control: the radio button left Now Playing, since with autoplay on it did what autoplay does. Autoplay is the one switch; Start radio in a song's menu fills Up next once (on the song playing, it keeps playing) |
 | #97 | 0.1.1: queue actions (#95, #96) and the fixes since 0.1.0; the release checklist's update check now starts at 0.1.1 |
 | #96 | Queue, the rest: Save the queue as a playlist (button by the Up next tab), and swipe a song right in any list to add it to the queue on the phone (not in Home's sideways shelves) |
 | #95 | Queue actions: Play next and Add to queue in every song menu (an album's + or a right-click on an album card queues the whole album); Up next songs can be dragged by a grip to move them and removed with × on desktop or a swipe left on the phone. Add to queue lines songs up after the current one and those queued before, ahead of radio |
@@ -96,17 +97,20 @@ evidence). Checks that are already running stay at the bottom.
 2. **Spike: hide AI-generated music.** The loudest complaint in r/YoutubeMusic in 2026 (six
    threads at 85-170). Find what signal exists (YouTube's "altered or synthetic" label, channel
    metadata, a shared list) before designing anything.
-3. **Gapless, then crossfade.** The official app has gapless but no crossfade. Measure what the
+3. **Videos in search**, as their own section under songs (covers, live sets, fan uploads that
+   aren't on YouTube Music as songs). Count first how many of Melih's searches the songs results
+   missed; under ~5 %, drop it.
+4. **Gapless, then crossfade.** The official app has gapless but no crossfade. Measure what the
    engine change costs first: hum loads one song at a time.
-4. **Playlist sort and search inside a playlist** (GitHub's biggest cluster, 290 👍), then the
+5. **Playlist sort and search inside a playlist** (GitHub's biggest cluster, 290 👍), then the
    mini player / tray from Later (Reddit mini-player extensions at 109 and 101).
-5. Ongoing checks:
+6. Ongoing checks:
    - Listen to the new radio for a week (#74). If it still drifts off theme, mock up radio
      steering ("more like this", "not this artist today") before writing engine code.
    - **Flatpak** for Linux beyond Fedora (GitHub 125 👍 across clients).
    - **Test on Windows** (WebView2) by hand: sign-in, account sync, the song cache. And the
      song cache anywhere: seeking or skipping mid-song must discard the recording.
-6. Music memory (history as the product) waits: there's about a month of play history, so it
+7. Music memory (history as the product) waits: there's about a month of play history, so it
    would show little until a Google Takeout import exists.
 
 ## Later

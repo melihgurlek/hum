@@ -2,7 +2,7 @@
   import { api, artistLine, artistLinks, fmtTime, img, type TrackNote } from '../api'
   import { cubicOut } from 'svelte/easing'
   import { flip } from 'svelte/animate'
-  import { closeNowPlaying, layout, player, ui, setAutoplay, setNpSheet, toggleLike, reason, openAddMenu, radioFromHere, openAlbum, prefetchOnHover } from '../state.svelte'
+  import { closeNowPlaying, layout, player, ui, setAutoplay, setNpSheet, toggleLike, reason, openAddMenu, openAlbum, prefetchOnHover } from '../state.svelte'
   import ArtistLinks from '../components/ArtistLinks.svelte'
   import Icon from '../components/Icon.svelte'
   import Progress from '../components/Progress.svelte'
@@ -462,10 +462,6 @@
               {:else}<div class="album">{t.album}</div>{/if}
             {/if}
           </div>
-          <button class="heart radio" class:on={player.radioOn} aria-pressed={player.radioOn}
-            aria-label={player.radioOn ? 'Stop the radio' : 'Start radio: songs like this one'} title={player.radioOn ? 'Radio on. Tap to stop' : 'Start radio'} onclick={radioFromHere}>
-            <Icon name="radio" size={24} />
-          </button>
           <button class="heart" class:on={player.liked} aria-pressed={player.liked}
             aria-label={player.liked ? 'Remove from Liked songs' : 'Add to Liked songs'} onclick={toggleLike}>
             <Icon name={player.liked ? 'heart' : 'heartOutline'} size={24} />
@@ -668,12 +664,6 @@
   }
   .heart.on {
     color: var(--np-text);
-  }
-  /* A radio playing: lit like the song playing in Up next, so it reads as a switch that's on. */
-  .heart.radio.on {
-    color: var(--accent, var(--np-text));
-    background: color-mix(in srgb, var(--accent, var(--np-text)) 16%, transparent);
-    border-radius: 999px;
   }
   h1 {
     font-size: 30px;
@@ -917,10 +907,6 @@
     }
     .meta .heart + .heart {
       margin-left: -12px;
-    }
-    /* Not after the radio button: its lit background would touch the heart. */
-    .meta .heart.radio + .heart {
-      margin-left: 4px;
     }
     .controls {
       gap: 0;
