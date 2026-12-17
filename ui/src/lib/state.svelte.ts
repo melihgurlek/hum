@@ -75,7 +75,7 @@ class Ui {
   libraryTab = $state<'liked' | 'history' | 'playlists'>('playlists')
   /** The "Add to playlist" menu: which songs, and where to show it. */
   /** `queue`: the whole queue, to save as a playlist (no play next or add to queue). */
-  addMenu = $state<{ tracks: Track[]; x: number; y: number; queue?: boolean } | null>(null)
+  addMenu = $state<{ tracks: Track[]; x: number; y: number; queue?: boolean; album?: string } | null>(null)
   /** Set right after creating a playlist from the sidebar, so its page focuses the name. */
   renameNext = $state(false)
   /** Recently played, newest first, from the library (plus the current song, optimistically). */
@@ -929,14 +929,15 @@ export async function newPlaylistFromSidebar() {
   openPlaylist(id)
 }
 
-export function openAddMenu(tracks: Track[], e: MouseEvent, queue = false) {
+/** `album`: the album these tracks are, for its Copy link. */
+export function openAddMenu(tracks: Track[], e: MouseEvent, queue = false, album?: string) {
   e.preventDefault()
   e.stopPropagation()
   const r = (e.currentTarget as HTMLElement | null)?.getBoundingClientRect()
   // Right-click opens at the pointer; the + button opens under itself.
   const x = e.type === 'contextmenu' || !r ? e.clientX : r.right
   const y = e.type === 'contextmenu' || !r ? e.clientY : r.bottom + 4
-  ui.addMenu = { tracks, x, y, queue }
+  ui.addMenu = { tracks, x, y, queue, album }
 }
 
 export async function addToPlaylist(id: number, tracks: Track[]) {

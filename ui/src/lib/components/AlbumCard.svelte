@@ -26,7 +26,7 @@
     const at = { clientX: e.clientX, clientY: e.clientY }
     try {
       const a = await loadAlbum(album.id)
-      if (a.tracks.length) openAddMenu(a.tracks, new MouseEvent('contextmenu', at))
+      if (a.tracks.length) openAddMenu(a.tracks, new MouseEvent('contextmenu', at), false, a.card.id)
     } catch (err) {
       showToast(String(err))
     }

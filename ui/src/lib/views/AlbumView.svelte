@@ -1,6 +1,6 @@
 <script lang="ts">
   import { img, type AlbumPage } from '../api'
-  import { copyLink, loadAlbum, openAddMenu, playList, prefetchOnHover, shuffled, ui } from '../state.svelte'
+  import { loadAlbum, openAddMenu, playList, prefetchOnHover, shuffled, ui } from '../state.svelte'
   import Icon from '../components/Icon.svelte'
   import TrackRow from '../components/TrackRow.svelte'
   import ArtistLinks from '../components/ArtistLinks.svelte'
@@ -49,11 +49,8 @@
             <Icon name="shuffle" size={16} /><span class="trim">Shuffle</span>
           </button>
           <button class="icon-btn" aria-label="Add all songs to a playlist" title="Add to playlist" disabled={!album.tracks.length}
-            onclick={(e) => album && openAddMenu(album.tracks, e)}>
+            onclick={(e) => album && openAddMenu(album.tracks, e, false, album.card.id)}>
             <Icon name="plus" size={20} />
-          </button>
-          <button class="icon-btn" aria-label="Copy link to this album" title="Copy link" onclick={() => album && copyLink('album', album.card.id)}>
-            <Icon name="link" size={20} />
           </button>
         </div>
       </div>
