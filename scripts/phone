@@ -5,6 +5,8 @@ set -euo pipefail
 
 HUM=com.melihgurlek.hum
 UI_XML=/sdcard/hum-ui.xml
+# His phone, not an emulator another session may have running (two devices make plain adb fail).
+export ANDROID_SERIAL=${ANDROID_SERIAL:-R5CWB2305FX}
 
 die() { echo "phone: $*" >&2; exit 1; }
 
