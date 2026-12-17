@@ -96,10 +96,19 @@ export function showToast(msg: string, details: string | null = null) {
   toastTimer = setTimeout(() => ((ui.toast = null), (ui.toastDetails = null)), details ? 10000 : 4000)
 }
 
-/** Copy the toast's report. The async clipboard API, then the old copy command as a fallback. */
+/** Copy the toast's report. */
 export async function copyToastDetails() {
-  const text = ui.toastDetails
-  if (!text) return
+  if (ui.toastDetails) await copyText(ui.toastDetails, 'Copied. Paste it into a bug report.')
+}
+
+/** The YouTube Music link to a song, album or artist, copied to share. */
+export function copyLink(kind: 'song' | 'album' | 'artist', id: string) {
+  const path = { song: `watch?v=${id}`, album: `browse/${id}`, artist: `channel/${id}` }[kind]
+  return copyText(`https://music.youtube.com/${path}`, 'Link copied')
+}
+
+/** The async clipboard API, then the old copy command as a fallback. */
+async function copyText(text: string, done: string) {
   try {
     await navigator.clipboard.writeText(text)
   } catch {
@@ -107,10 +116,11 @@ export async function copyToastDetails() {
     area.value = text
     document.body.append(area)
     area.select()
-    document.execCommand('copy')
+    const ok = document.execCommand('copy')
     area.remove()
+    if (!ok) return showToast("Couldn't copy. Try again.")
   }
-  showToast('Copied. Paste it into a bug report.')
+  showToast(done)
 }
 
 // Library's part (collections, Liked songs, History) is a place too, so Back steps through it.

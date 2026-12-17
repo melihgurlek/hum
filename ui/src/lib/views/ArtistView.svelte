@@ -1,6 +1,6 @@
 <script lang="ts">
   import { api, img, type ArtistPage, type Track } from '../api'
-  import { loadArtist, playArtistRadio, playList, prefetchOnHover, ui } from '../state.svelte'
+  import { copyLink, loadArtist, playArtistRadio, playList, prefetchOnHover, ui } from '../state.svelte'
   import Icon from '../components/Icon.svelte'
   import TrackRow from '../components/TrackRow.svelte'
   import AlbumCard from '../components/AlbumCard.svelte'
@@ -56,6 +56,9 @@
       </button>
       <button class="secondary" onclick={() => artist && playArtistRadio(artist.id, artist.name)}>
         <Icon name="radio" size={16} /><span class="trim">Radio</span>
+      </button>
+      <button class="icon-btn" aria-label="Copy link to this artist" title="Copy link" onclick={() => artist && copyLink('artist', artist.id)}>
+        <Icon name="link" size={20} />
       </button>
     </div>
 
