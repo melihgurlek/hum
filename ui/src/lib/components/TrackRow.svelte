@@ -125,11 +125,10 @@
     {#if detail !== ''}<span class="sub ellipsis">{#if detail != null}{detail}{:else if layout.phone}{artistLine(track)}{suffix ?? ''}{:else}<ArtistLinks artists={artistLinks(track)} />{suffix ?? ''}{/if}</span>{/if}
   </span>
   <span class="tools">
-    <!-- Phone: ⋮ for the song's menu (also on a long press); its artist links live there, not
-         in the row, where they were easy to hit when you meant to play. -->
-    <button class="tool" aria-label={layout.phone ? `More for ${track.title}` : `Add ${track.title} to a playlist`}
-      title={layout.phone ? 'More' : 'Add to playlist'} onclick={(e) => openAddMenu([track], e)}>
-      <Icon name={layout.phone ? 'more' : 'plus'} size={18} />
+    <!-- ⋮ for the song's menu (also a right-click, or a long press on the phone). On the phone its
+         artist links live there, not in the row, where they were easy to hit when you meant to play. -->
+    <button class="tool" aria-label={`More for ${track.title}`} title="More" onclick={(e) => openAddMenu([track], e)}>
+      <Icon name="more" size={18} />
     </button>
     {@render actions?.()}
   </span>

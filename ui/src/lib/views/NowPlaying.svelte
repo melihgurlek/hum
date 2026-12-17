@@ -224,19 +224,6 @@
   })
   const why = (id: string) => reason(notes[id])
 
-  // Whether this song is in any playlist, so + can show a check like the heart shows a like.
-  // Re-asked when the add menu closes or the playlists change.
-  let inPlaylist = $state(false)
-  let askedFor: string | undefined
-  $effect(() => {
-    const id = player.current?.id
-    void ui.playlists
-    if (id !== askedFor) inPlaylist = false
-    askedFor = id
-    if (!id || ui.addMenu) return
-    api.playlistsWith(id).then((r) => (inPlaylist = r.length > 0 && player.current?.id === id)).catch(() => {})
-  })
-
   function close() {
     closeNowPlaying()
   }
@@ -466,9 +453,8 @@
             aria-label={player.liked ? 'Remove from Liked songs' : 'Add to Liked songs'} onclick={toggleLike}>
             <Icon name={player.liked ? 'heart' : 'heartOutline'} size={24} />
           </button>
-          <button class="heart" class:on={inPlaylist} aria-label={inPlaylist ? 'In a playlist. Add to another' : 'Add to playlist'}
-            title={inPlaylist ? 'In a playlist' : 'Add to playlist'} onclick={(e) => openAddMenu([t], e)}>
-            <Icon name={inPlaylist ? 'check' : 'plus'} size={24} />
+          <button class="heart" aria-label={`More for ${t.title}`} title="More" onclick={(e) => openAddMenu([t], e)}>
+            <Icon name="more" size={24} />
           </button>
         </div>
         <!-- Desktop: the player bar below is part of this screen and has the seek bar and every
