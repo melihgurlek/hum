@@ -6,6 +6,7 @@ Updated in every PR. Newest done items at the top of each section.
 
 | PR | What |
 |---|---|
+| #PR | Phone shared with another agent session: `scripts/phone` takes a turn through `phone-lock` (~/.local/bin) per command; CLAUDE.md says to hold it around install-and-check rounds and build first |
 | #98 | One radio control: the radio button left Now Playing, since with autoplay on it did what autoplay does. Autoplay is the one switch; Start radio in a song's menu fills Up next once (on the song playing, it keeps playing) |
 | #97 | 0.1.1: queue actions (#95, #96) and the fixes since 0.1.0; the release checklist's update check now starts at 0.1.1 |
 | #96 | Queue, the rest: Save the queue as a playlist (button by the Up next tab), and swipe a song right in any list to add it to the queue on the phone (not in Home's sideways shelves) |

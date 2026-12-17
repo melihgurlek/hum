@@ -23,6 +23,11 @@ memory), `recents-close`, `logs`. Run `scripts/phone help`. Use it before asking
 play or report back; ask him only for what it can't do (a PIN unlock, listening for how it sounds,
 a Bluetooth device). If the phone isn't connected, say what is unchecked on Android.
 
+The phone is shared with another agent session (wordwidget). `scripts/phone` takes a turn per
+command through `phone-lock`; for a round of several steps (install, then drive and check) build
+first, then `phone-lock hold hum 5`, run the steps, and `phone-lock release hum` at once.
+Wrap raw adb calls as `phone-lock run hum -- adb ...`. `phone-lock status` says who has it.
+
 ## Where we are
 
 `docs/ROADMAP.md` is the state between sessions. On "where were we" or "continue", read its Next

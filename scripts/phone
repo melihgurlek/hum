@@ -8,6 +8,14 @@ UI_XML=/sdcard/hum-ui.xml
 
 die() { echo "phone: $*" >&2; exit 1; }
 
+# Another session (wordwidget) shares the phone: each command takes a turn through phone-lock
+# (~/.local/bin), and passes straight through inside `phone-lock hold hum`.
+case "${1:-help}" in help|-h|--help) ;; *)
+  if [ -z "${PHONE_LOCKED:-}" ] && command -v phone-lock >/dev/null; then
+    PHONE_LOCKED=1 exec phone-lock run hum -- "$0" "$@"
+  fi ;;
+esac
+
 need_device() {
   local s
   s=$(adb get-state 2>&1 || true)
