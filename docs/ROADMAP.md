@@ -6,7 +6,7 @@ Updated in every PR. Newest done items at the top of each section.
 
 | PR | What |
 |---|---|
-| #PR | One radio control: the radio button left Now Playing, since with autoplay on it did what autoplay does. Autoplay is the one switch; Start radio in a song's menu fills Up next once (on the song playing, it keeps playing) |
+| #98 | One radio control: the radio button left Now Playing, since with autoplay on it did what autoplay does. Autoplay is the one switch; Start radio in a song's menu fills Up next once (on the song playing, it keeps playing) |
 | #97 | 0.1.1: queue actions (#95, #96) and the fixes since 0.1.0; the release checklist's update check now starts at 0.1.1 |
 | #96 | Queue, the rest: Save the queue as a playlist (button by the Up next tab), and swipe a song right in any list to add it to the queue on the phone (not in Home's sideways shelves) |
 | #95 | Queue actions: Play next and Add to queue in every song menu (an album's + or a right-click on an album card queues the whole album); Up next songs can be dragged by a grip to move them and removed with × on desktop or a swipe left on the phone. Add to queue lines songs up after the current one and those queued before, ahead of radio |
