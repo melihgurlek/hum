@@ -102,6 +102,15 @@
     flex: none;
     box-shadow: 0 12px 40px rgb(0 0 0 / 0.3);
   }
+  /* The cover at its own shape: some albums have wide (16:9) art, which a square cut off at
+     both sides. Square art still comes out 220 px. */
+  img.art {
+    width: auto;
+    height: auto;
+    max-width: 400px;
+    max-height: 220px;
+    object-fit: contain;
+  }
   /* Phone: the cover centered and large under the back arrow, the details below it. */
   @media (max-width: 640px) {
     header {
@@ -113,6 +122,12 @@
       height: auto;
       aspect-ratio: 1;
       margin: 0 auto;
+    }
+    img.art {
+      width: auto;
+      aspect-ratio: auto;
+      max-width: 100%;
+      max-height: min(68vw, 280px);
     }
     h1 {
       font-size: 26px;
