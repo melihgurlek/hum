@@ -75,7 +75,7 @@ class Ui {
   libraryTab = $state<'liked' | 'history' | 'playlists'>('playlists')
   /** The "Add to playlist" menu: which songs, and where to show it. */
   /** `queue`: the whole queue, to save as a playlist (no play next or add to queue). */
-  addMenu = $state<{ tracks: Track[]; x: number; y: number; queue?: boolean } | null>(null)
+  addMenu = $state<{ tracks: Track[]; x: number; y: number; queue?: boolean; album?: string } | null>(null)
   /** Set right after creating a playlist from the sidebar, so its page focuses the name. */
   renameNext = $state(false)
   /** Recently played, newest first, from the library (plus the current song, optimistically). */
@@ -96,10 +96,19 @@ export function showToast(msg: string, details: string | null = null) {
   toastTimer = setTimeout(() => ((ui.toast = null), (ui.toastDetails = null)), details ? 10000 : 4000)
 }
 
-/** Copy the toast's report. The async clipboard API, then the old copy command as a fallback. */
+/** Copy the toast's report. */
 export async function copyToastDetails() {
-  const text = ui.toastDetails
-  if (!text) return
+  if (ui.toastDetails) await copyText(ui.toastDetails, 'Copied. Paste it into a bug report.')
+}
+
+/** The YouTube Music link to a song, album or artist, copied to share. */
+export function copyLink(kind: 'song' | 'album' | 'artist', id: string) {
+  const path = { song: `watch?v=${id}`, album: `browse/${id}`, artist: `channel/${id}` }[kind]
+  return copyText(`https://music.youtube.com/${path}`, 'Link copied')
+}
+
+/** The async clipboard API, then the old copy command as a fallback. */
+async function copyText(text: string, done: string) {
   try {
     await navigator.clipboard.writeText(text)
   } catch {
@@ -107,10 +116,11 @@ export async function copyToastDetails() {
     area.value = text
     document.body.append(area)
     area.select()
-    document.execCommand('copy')
+    const ok = document.execCommand('copy')
     area.remove()
+    if (!ok) return showToast("Couldn't copy. Try again.")
   }
-  showToast('Copied. Paste it into a bug report.')
+  showToast(done)
 }
 
 // Library's part (collections, Liked songs, History) is a place too, so Back steps through it.
@@ -919,14 +929,15 @@ export async function newPlaylistFromSidebar() {
   openPlaylist(id)
 }
 
-export function openAddMenu(tracks: Track[], e: MouseEvent, queue = false) {
+/** `album`: the album these tracks are, for its Copy link. */
+export function openAddMenu(tracks: Track[], e: MouseEvent, queue = false, album?: string) {
   e.preventDefault()
   e.stopPropagation()
   const r = (e.currentTarget as HTMLElement | null)?.getBoundingClientRect()
   // Right-click opens at the pointer; the + button opens under itself.
   const x = e.type === 'contextmenu' || !r ? e.clientX : r.right
   const y = e.type === 'contextmenu' || !r ? e.clientY : r.bottom + 4
-  ui.addMenu = { tracks, x, y, queue }
+  ui.addMenu = { tracks, x, y, queue, album }
 }
 
 export async function addToPlaylist(id: number, tracks: Track[]) {

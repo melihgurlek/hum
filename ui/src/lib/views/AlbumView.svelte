@@ -49,7 +49,7 @@
             <Icon name="shuffle" size={16} /><span class="trim">Shuffle</span>
           </button>
           <button class="icon-btn" aria-label="Add all songs to a playlist" title="Add to playlist" disabled={!album.tracks.length}
-            onclick={(e) => album && openAddMenu(album.tracks, e)}>
+            onclick={(e) => album && openAddMenu(album.tracks, e, false, album.card.id)}>
             <Icon name="plus" size={20} />
           </button>
         </div>

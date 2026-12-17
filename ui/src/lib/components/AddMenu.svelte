@@ -2,7 +2,7 @@
   import { api, artistLine, artistLinks, img, type Track } from '../api'
   import { fade, fly } from 'svelte/transition'
   import { cubicOut } from 'svelte/easing'
-  import { addToNewPlaylist, addToPlaylist, blockArtist, layout, openAlbum, openArtist, openArtistNamed, player, playRadio, queueTracks, radioFromHere, refreshPlaylists, showToast, ui } from '../state.svelte'
+  import { addToNewPlaylist, addToPlaylist, blockArtist, copyLink, layout, openAlbum, openArtist, openArtistNamed, player, playRadio, queueTracks, radioFromHere, refreshPlaylists, showToast, ui } from '../state.svelte'
   import Icon from './Icon.svelte'
   import Mosaic from './Mosaic.svelte'
 
@@ -104,6 +104,10 @@
         {#if single.album_id}
           <button class="item act" onclick={() => act((t) => openAlbum(t.album_id))}><Icon name="disc" size={20} /><span class="ellipsis">Go to {single.album ?? 'album'}</span></button>
         {/if}
+        <button class="item act" onclick={() => act((t) => copyLink('song', t.id))}><Icon name="link" size={20} /><span>Copy link</span></button>
+      {:else if ui.addMenu.album}
+        <!-- Read the id before closing: closing clears ui.addMenu. -->
+        <button class="item act" onclick={() => { const id = ui.addMenu?.album; ui.addMenu = null; if (id) copyLink('album', id) }}><Icon name="link" size={20} /><span>Copy link</span></button>
       {/if}
     </div>
     {/if}

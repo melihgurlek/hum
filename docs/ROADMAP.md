@@ -6,6 +6,7 @@ Updated in every PR. Newest done items at the top of each section.
 
 | PR | What |
 |---|---|
+| #101 | Copy link: a song's menu, and a link button on album and artist pages, copy its music.youtube.com link. A copy the system refuses now says so instead of "Copied" |
 | #100 | `scripts/phone` talks to Melih's phone by serial, so an emulator another session runs doesn't make adb fail with "more than one device" |
 | #99 | Phone shared with another agent session: `scripts/phone` takes a turn through `phone-lock` (~/.local/bin) per command; CLAUDE.md says to hold it around install-and-check rounds and build first |
 | #98 | One radio control: the radio button left Now Playing, since with autoplay on it did what autoplay does. Autoplay is the one switch; Start radio in a song's menu fills Up next once (on the song playing, it keeps playing) |
@@ -94,7 +95,7 @@ Updated in every PR. Newest done items at the top of each section.
 Status 2026-12-14: ordered by the feature survey (`docs/FEATURE-SURVEY.md`, ranked gaps and
 evidence). Checks that are already running stay at the bottom.
 
-1. **Cheap basics**: share / copy link, save album, follow artist, and "Don't use this playlist
+1. **Cheap basics**: save album, follow artist, and "Don't use this playlist
    for recommendations" (for sleep and noise playlists; a 169-point r/YoutubeMusic comment).
 2. **Spike: hide AI-generated music.** The loudest complaint in r/YoutubeMusic in 2026 (six
    threads at 85-170). Find what signal exists (YouTube's "altered or synthetic" label, channel
