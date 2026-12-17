@@ -26,7 +26,6 @@ class Player {
   /** What the user picked to play ("Miracle", "September radio"); null for a restored queue. */
   from = $state<string | null>(null)
   /** A radio the user started is playing (Start radio, an artist's Radio, Now Playing's button). */
-  radioOn = $state(false)
   /** Songs autoplay added, each with the title of the song they're like. */
   radio = $state<Record<string, string>>({})
   position = $state(0)
@@ -320,7 +319,6 @@ export async function playYtPlaylist(id: string, name: string | null = null) {
 
 export async function playArtistRadio(id: string, name: string) {
   player.from = `${name} radio`
-  player.radioOn = true
   player.radio = {}
   player.loading = true
   try {
@@ -706,7 +704,6 @@ export function dismissUpdate() {
 /** Start a list playing from `index`, keeping the list as the queue. `from` names it in Now Playing. */
 export async function playList(tracks: Track[], index: number, from: string | null = null) {
   player.from = from
-  player.radioOn = false
   player.radio = {}
   player.queue = tracks
   player.index = index
@@ -721,7 +718,6 @@ export async function playList(tracks: Track[], index: number, from: string | nu
 
 export async function playRadio(track: Track) {
   player.from = `${track.title} radio`
-  player.radioOn = true
   player.radio = {}
   player.queue = [track]
   player.index = 0
@@ -743,7 +739,6 @@ export async function queueTracks(tracks: Track[], next: boolean) {
   if (idle) {
     player.from = null
     player.radio = {}
-    player.radioOn = false
   }
   try {
     await (next ? api.playNext(tracks) : api.addToQueue(tracks))
@@ -754,18 +749,10 @@ export async function queueTracks(tracks: Track[], next: boolean) {
   }
 }
 
-/** Keep the song playing and fill Up next with songs like it; on a radio already, stop it. */
+/** Keep the song playing and fill Up next with songs like it. */
 export async function radioFromHere() {
   const t = player.current
   if (!t) return
-  if (player.radioOn) {
-    player.radioOn = false
-    player.from = null
-    await api.stopRadio().catch((e) => showToast(String(e)))
-    showToast('Radio off')
-    return
-  }
-  player.radioOn = true
   player.from = `${t.title} radio`
   player.radio = {}
   try {

@@ -2,7 +2,7 @@
   import { api, artistLine, artistLinks, img, type Track } from '../api'
   import { fade, fly } from 'svelte/transition'
   import { cubicOut } from 'svelte/easing'
-  import { addToNewPlaylist, addToPlaylist, blockArtist, layout, openAlbum, openArtist, openArtistNamed, playRadio, queueTracks, refreshPlaylists, showToast, ui } from '../state.svelte'
+  import { addToNewPlaylist, addToPlaylist, blockArtist, layout, openAlbum, openArtist, openArtistNamed, player, playRadio, queueTracks, radioFromHere, refreshPlaylists, showToast, ui } from '../state.svelte'
   import Icon from './Icon.svelte'
   import Mosaic from './Mosaic.svelte'
 
@@ -97,7 +97,7 @@
       <button class="item act" onclick={() => ui.addMenu && queueTracks(ui.addMenu.tracks, true)}><Icon name="play-next" size={20} /><span>Play next</span></button>
       <button class="item act" onclick={() => ui.addMenu && queueTracks(ui.addMenu.tracks, false)}><Icon name="queue" size={20} /><span>Add to queue</span></button>
       {#if single}
-        <button class="item act" onclick={() => act((t) => playRadio(t))}><Icon name="radio" size={20} /><span class="text"><span>Start radio</span><span class="muted n">Songs like this one, without end</span></span></button>
+        <button class="item act" onclick={() => act((t) => (t.id === player.current?.id ? radioFromHere() : playRadio(t)))}><Icon name="radio" size={20} /><span class="text"><span>Start radio</span><span class="muted n">Songs like this one, without end</span></span></button>
         {#each artistLinks(single) as a}
           <button class="item act" onclick={() => act(() => (a.id ? openArtist(a.id) : openArtistNamed(a.name)))}><Icon name="person" size={20} /><span class="ellipsis">Go to {a.name}</span></button>
         {/each}
