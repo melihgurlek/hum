@@ -6,7 +6,7 @@ Updated in every PR. Newest done items at the top of each section.
 
 | PR | What |
 |---|---|
-| #PR | Copy link: a song's menu, and a link button on album and artist pages, copy its music.youtube.com link. A copy the system refuses now says so instead of "Copied" |
+| #101 | Copy link: a song's menu, and a link button on album and artist pages, copy its music.youtube.com link. A copy the system refuses now says so instead of "Copied" |
 | #100 | `scripts/phone` talks to Melih's phone by serial, so an emulator another session runs doesn't make adb fail with "more than one device" |
 | #99 | Phone shared with another agent session: `scripts/phone` takes a turn through `phone-lock` (~/.local/bin) per command; CLAUDE.md says to hold it around install-and-check rounds and build first |
 | #98 | One radio control: the radio button left Now Playing, since with autoplay on it did what autoplay does. Autoplay is the one switch; Start radio in a song's menu fills Up next once (on the song playing, it keeps playing) |
