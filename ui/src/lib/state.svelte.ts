@@ -485,6 +485,14 @@ function applyPalette() {
   root.setProperty('--np-bg-2', hsl(bg2))
 }
 
+/** A page header's tint from its cover (an album's): Now Playing's background shade, a
+ *  touch lighter in dark mode so it reads against the page. Neutral for a colorless cover. */
+export function headerTint(p: Palette): string | null {
+  const [h, s] = toHsl(p.dominant)
+  if (s < 0.12) return null
+  return hsl(isDark() ? [h, Math.min(s, 0.5), 0.22] : [h, Math.min(s, 0.45), 0.86])
+}
+
 // ---- engine events --------------------------------------------------------
 
 export function setNormalize(on: boolean) {

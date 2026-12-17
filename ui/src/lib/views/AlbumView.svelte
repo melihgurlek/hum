@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { img, type AlbumPage } from '../api'
-  import { loadAlbum, openAddMenu, playList, prefetchOnHover, shuffled, ui } from '../state.svelte'
+  import { api, img, type AlbumPage } from '../api'
+  import { headerTint, loadAlbum, openAddMenu, playList, prefetchOnHover, shuffled, ui } from '../state.svelte'
   import Icon from '../components/Icon.svelte'
   import TrackRow from '../components/TrackRow.svelte'
   import ArtistLinks from '../components/ArtistLinks.svelte'
@@ -8,6 +8,8 @@
 
   let album = $state<AlbumPage | null>(null)
   let failed = $state(false)
+  // The top of the page takes the cover's color, as Now Playing does.
+  let tint = $state<string | null>(null)
 
   function load() {
     const id = ui.albumId
@@ -15,7 +17,10 @@
     failed = false
     loadAlbum(id)
       .then((a) => {
-        if (ui.albumId === id) album = a
+        if (ui.albumId !== id) return
+        album = a
+        const art = a.cover ?? a.card.thumb
+        if (art) api.coverPalette(art).then((p) => ui.albumId === id && (tint = headerTint(p))).catch(() => {})
       })
       .catch(() => {
         if (ui.albumId === id) failed = true
@@ -28,7 +33,7 @@
   const albumArtists = $derived((album?.card.artists ?? []).map((a) => a.name).join(', '))
 </script>
 
-<div class="page scroll">
+<div class="page scroll" style:--tint={tint}>
   <BackButton />
   {#if album}
     {@const a = album.card}
@@ -48,9 +53,9 @@
           <button class="secondary" disabled={!album.tracks.length} onclick={() => album && playList(shuffled(album.tracks), 0, album.card.title)}>
             <Icon name="shuffle" size={16} /><span class="trim">Shuffle</span>
           </button>
-          <button class="icon-btn" aria-label="Add all songs to a playlist" title="Add to playlist" disabled={!album.tracks.length}
+          <button class="icon-btn" aria-label="More for this album" title="More" disabled={!album.tracks.length}
             onclick={(e) => album && openAddMenu(album.tracks, e, false, album.card.id)}>
-            <Icon name="plus" size={20} />
+            <Icon name="more" size={22} />
           </button>
         </div>
       </div>
@@ -76,6 +81,8 @@
 <style>
   .page {
     height: 100%;
+    /* Scrolls away with the header. */
+    background: linear-gradient(180deg, var(--tint, transparent) 0, transparent 460px) local;
     padding: 0 32px 40px;
     display: flex;
     flex-direction: column;
