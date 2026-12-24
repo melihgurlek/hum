@@ -1,4 +1,4 @@
-import { api, onSync, onUpdate, type AlbumPage, type ArtistPage, type HomeShelf, type QuickPicks, type SearchResults, type Palette, type PlaylistSummary, type DownloadStatus, type Quality, type Repeat, type Track } from './api'
+import { api, onAccountExpired, onSync, onUpdate, type AlbumPage, type ArtistPage, type HomeShelf, type QuickPicks, type SearchResults, type Palette, type PlaylistSummary, type DownloadStatus, type Quality, type Repeat, type Track } from './api'
 
 export type View = 'home' | 'search' | 'library' | 'settings' | 'playlist' | 'artist' | 'album'
 export type ThemePref = 'system' | 'dark' | 'light'
@@ -81,6 +81,10 @@ class Ui {
   renameNext = $state(false)
   /** Recently played, newest first, from the library (plus the current song, optimistically). */
   recent = $state<Track[]>([])
+  /** Google ended the YouTube Music sign-in: likes and playlists don't sync until a new one. */
+  signInExpired = $state(false)
+  /** Home's notice about it got "Not now"; Settings still says it. Back at the next launch. */
+  signInExpiredHidden = $state(false)
   /** Bumped when the account sync changed likes or playlists, so open views reload. */
   synced = $state(0)
 }
@@ -606,6 +610,10 @@ export async function startListening() {
     },
     showToast,
   )
+  onAccountExpired((on) => {
+    ui.signInExpired = on
+    ui.signInExpiredHidden = false
+  }).then(() => api.accountExpired()).then((on) => (ui.signInExpired = on)).catch(() => {})
   await onUpdate((u) => {
     switch (u.type) {
       case 'now_playing': {

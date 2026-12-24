@@ -570,6 +570,12 @@ async fn account(app: State<'_, App>) -> Res<Option<Profile>> {
     app.account.profile().await.map_err(err)
 }
 
+/// Google ended the session, so likes and playlists don't sync until a new sign-in.
+#[tauri::command]
+fn account_expired(app: State<'_, App>) -> bool {
+    *app.account.expired().borrow()
+}
+
 /// Google's sign-in in an incognito window (no IPC: capabilities cover `main` only). When it
 /// lands on YouTube Music signed in, its cookies become the account.
 /// Desktop opens Google in its own window. Android can't: a second window takes over the app's
@@ -993,6 +999,14 @@ pub fn run() {
             #[cfg(not(target_os = "android"))]
             media::spawn(app.handle().clone(), engine.clone(), hwnd);
             let account = Arc::new(Account::open(app.path().app_data_dir()?.join("account")));
+            let mut expired = account.expired();
+            let handle = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                while expired.changed().await.is_ok() {
+                    let now = *expired.borrow_and_update();
+                    let _ = handle.emit("hum://account-expired", now);
+                }
+            });
             let rotating = account.clone();
             tauri::async_runtime::spawn(async move {
                 loop {
@@ -1086,6 +1100,7 @@ pub fn run() {
             account,
             sync_likes,
             hide_playlist,
+            account_expired,
             account_playlists,
             set_playlist_shown,
             sync_playlist,

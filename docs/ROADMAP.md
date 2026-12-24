@@ -6,6 +6,7 @@ Updated in every PR. Newest done items at the top of each section.
 
 | PR | What |
 |---|---|
+| #104 | hum says when Google ended the YouTube Music sign-in: a notice on Home and in Settings with Sign in again, and the log tells how long the cookies went without a renewal. The observe sandbox no longer copies the sign-in unless asked (`up --with-account`) |
 | #103 | hum always opens on Home instead of the page it was closed on (closing it in Settings reopened Settings every time) |
 | #102 | Song and album menus open from ⋮ (song rows, Now Playing, the album header) instead of +, as other apps do; the album page's top takes the cover's color |
 | #101 | Copy link: a song's menu, and a link button on album and artist pages, copy its music.youtube.com link. A copy the system refuses now says so instead of "Copied" |

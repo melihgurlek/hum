@@ -132,6 +132,7 @@ export const api = {
   reportProblem: () => invoke<void>('report_problem'),
   coverPalette: (url: string) => invoke<Palette>('cover_palette', { url }),
   account: () => invoke<Profile | null>('account'),
+  accountExpired: () => invoke<boolean>('account_expired'),
   signIn: () => invoke<void>('sign_in'),
   signOut: () => invoke<void>('sign_out'),
   syncLikes: () => invoke<void>('sync_likes'),
@@ -155,6 +156,11 @@ export function onAccount(cb: (p: Profile | null) => void, onError: (msg: string
     listen<Profile | null>('hum://account', (e) => cb(e.payload)),
     listen<string>('hum://account-error', (e) => onError(e.payload)),
   ])
+}
+
+/** Google ended the sign-in (true), or a new one replaced it (false). */
+export function onAccountExpired(cb: (expired: boolean) => void): Promise<UnlistenFn> {
+  return listen<boolean>('hum://account-expired', (e) => cb(e.payload))
 }
 
 export function onUpdate(cb: (u: Update) => void): Promise<UnlistenFn> {

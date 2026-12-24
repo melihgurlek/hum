@@ -105,10 +105,18 @@
 <div class="page scroll">
   <h1>Settings</h1>
 
-  {#if profile !== undefined}
+  {#if profile !== undefined || ui.signInExpired}
     <section>
       <h2>YouTube Music account</h2>
-      {#if profile}
+      {#if ui.signInExpired}
+        <div class="account expired">
+          <span class="who"><span class="ol">Your sign-in expired</span><span class="od">Likes and playlists don't sync until you sign in again</span></span>
+          <span class="acts">
+            <button class="filled" onclick={() => api.signIn().catch((e) => showToast(String(e)))}>Sign in again</button>
+            <button class="quiet" onclick={() => api.signOut()}>Sign out</button>
+          </span>
+        </div>
+      {:else if profile}
         <div class="account">
           {#if profile.photo}<img class="avatar" src={img(profile.photo)} alt="" />{:else}<div class="avatar"></div>{/if}
           <span class="who"><span class="ol ellipsis">{profile.name}</span>{#if profile.email}<span class="od ellipsis">{profile.email}</span>{/if}</span>
@@ -471,6 +479,17 @@
     border-radius: var(--r-md);
     background: var(--surface);
     min-height: 64px;
+  }
+  /* Two buttons: on a phone they go under the text. */
+  .account.expired {
+    flex-wrap: wrap;
+  }
+  .expired .who {
+    flex-basis: 220px;
+  }
+  .acts {
+    display: flex;
+    gap: 8px;
   }
   .avatar {
     width: 40px;
