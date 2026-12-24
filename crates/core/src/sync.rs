@@ -52,12 +52,17 @@ impl Sync {
             while let Some(op) = rx.recv().await {
                 let Some(ytm) = worker.account.client() else { continue };
                 let (what, changes) = op.describe();
+                // Not an edit that would be lost: the expired notice says enough.
+                let reads = matches!(op, Op::Pull | Op::PullLikes | Op::Refresh(_));
                 match worker.apply(&ytm, op).await {
                     Ok(()) if changes => events.changed(),
                     Ok(()) => {}
                     Err(e) => {
                         log::warn!("sync: {what}: {e:#}");
-                        events.failed(what, &e);
+                        let expired = worker.account.check().await;
+                        if !(reads && expired) {
+                            events.failed(what, &e);
+                        }
                     }
                 }
             }

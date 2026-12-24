@@ -2,7 +2,8 @@
 // hd: drive a sandboxed copy of the real hum desktop app through WebKit's remote
 // inspector, and keep a journal that observer agents read. See scripts/observe/README.md.
 //
-//   hd up [--fresh]        start vite :5173 + target/debug/hum (sandboxed data, inspector :9333)
+//   hd up [--fresh]        start vite :5173 + target/debug/hum (sandboxed data, inspector :9333), signed out
+//   hd up --with-account   the same with a copy of his sign-in; close the real hum first
 //   hd down                stop what `hd up` started
 //   hd js '<expr>'         evaluate in the page (promises awaited), print the result
 //   hd shot <name>         screenshot the window into shots/NNN-<name>.png, print the path
@@ -96,11 +97,15 @@ const cmds = {
       fs.rmSync(path.join(SANDBOX, 'data'), { recursive: true, force: true });
       fs.mkdirSync(box, { recursive: true });
       if (flag !== '--signed-out') {
-        // A copy of his profile: sign-in, library DB, settings. WebKitCache is left behind (rebuilt).
-        for (const f of ['account', 'session.json', 'hum.db', 'hum.db-wal', 'hum.db-shm', 'localstorage', 'storage', 'downloads'])
+        // A copy of his profile: library DB, settings. WebKitCache is left behind (rebuilt).
+        for (const f of ['session.json', 'hum.db', 'hum.db-wal', 'hum.db-shm', 'localstorage', 'storage', 'downloads'])
           if (fs.existsSync(path.join(real, f))) fs.cpSync(path.join(real, f), path.join(box, f), { recursive: true });
       }
     }
+    // Two hums renewing one sign-in may get it ended by Google, so it's copied only when asked for.
+    fs.rmSync(path.join(box, 'account'), { recursive: true, force: true });
+    if (process.argv.includes('--with-account') && fs.existsSync(path.join(real, 'account')))
+      fs.cpSync(path.join(real, 'account'), path.join(box, 'account'), { recursive: true });
     const out = fs.openSync(APPLOG, 'a');
     const env = { ...process.env, XDG_DATA_HOME: path.join(SANDBOX, 'data'), XDG_CACHE_HOME: path.join(SANDBOX, 'cache'),
       WEBKIT_INSPECTOR_HTTP_SERVER: `127.0.0.1:${PORT}` };

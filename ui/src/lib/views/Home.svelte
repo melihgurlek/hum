@@ -1,7 +1,7 @@
 <script lang="ts">
   import { api, artistLine, type HomeCard, type QuickPicks, type Track, img } from '../api'
   import { untrack } from 'svelte'
-  import { capSet, go, homeFeed, layout, openArtist, savedPicks, playList, playYtPlaylist, prefetchOnHover, quickPicksCache as cache, ui, updates, dismissUpdate } from '../state.svelte'
+  import { capSet, go, homeFeed, layout, openArtist, savedPicks, playList, playYtPlaylist, prefetchOnHover, quickPicksCache as cache, ui, updates, dismissUpdate, showToast } from '../state.svelte'
   import AlbumCard from '../components/AlbumCard.svelte'
   import Icon from '../components/Icon.svelte'
   import TrackRow from '../components/TrackRow.svelte'
@@ -90,6 +90,15 @@
 </script>
 
 <div class="page scroll">
+  {#if ui.signInExpired && !ui.signInExpiredHidden}
+    <div class="update" role="status">
+      <span class="ut"><strong>Your YouTube Music sign-in expired</strong><span>Music still plays, but likes and playlists don't sync until you sign in again.</span></span>
+      <span class="acts">
+        <button class="go" onclick={() => api.signIn().catch((e) => showToast(String(e)))}>Sign in again</button>
+        <button class="later" onclick={() => (ui.signInExpiredHidden = true)}>Not now</button>
+      </span>
+    </div>
+  {/if}
   {#if updates.next && updates.next.version !== updates.dismissed}
     {@const u = updates.next}
     <div class="update" role="status">
@@ -227,6 +236,10 @@
   .ut span {
     color: var(--muted);
     font-size: 13px;
+  }
+  .acts {
+    display: flex;
+    gap: 12px;
   }
   .update .go {
     padding: 8px 16px;

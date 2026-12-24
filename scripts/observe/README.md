@@ -22,11 +22,13 @@ the next chapter.
 
 ## The driver: hd.mjs
 
-`node scripts/observe/hd.mjs up` copies his profile (sign-in, DB, settings, downloads; not
-WebKitCache) into `observe-sessions/current/sandbox/`, starts vite on :5173 and
+`node scripts/observe/hd.mjs up` copies his profile (DB, settings, downloads; not his
+sign-in or WebKitCache) into `observe-sessions/current/sandbox/`, starts vite on :5173 and
 `target/debug/hum` with `XDG_DATA_HOME`/`XDG_CACHE_HOME` pointed at the sandbox and
 `WEBKIT_INSPECTOR_HTTP_SERVER=127.0.0.1:9333`. His real data folder is never written.
-Account-side actions (likes, playlist edits) still reach his YouTube account.
+The sandbox is signed out. `up --with-account` copies his sign-in too: close his real hum first,
+since two copies renewing one session may get it ended by Google, and account-side actions
+(likes, playlist edits) then reach his YouTube account.
 `up --signed-out` starts with an empty profile instead, and `up --fresh` re-copies.
 
 The hum window opens on the desktop and audio plays out loud. Nothing drives his mouse or

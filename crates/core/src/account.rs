@@ -7,6 +7,7 @@ use std::time::{Duration, SystemTime};
 
 use anyhow::{Context, Result, bail};
 use serde::Serialize;
+use tokio::sync::watch;
 use ytmusic::YtMusic;
 
 #[derive(Clone, Debug, Serialize)]
@@ -27,6 +28,8 @@ fn rotation_due(last: Option<SystemTime>, now: SystemTime) -> bool {
 pub struct Account {
     dir: PathBuf,
     signed_in: RwLock<Option<Signed>>,
+    /// Google ended the session: signed in here, but YouTube Music answers as if to a guest.
+    expired: watch::Sender<bool>,
 }
 
 #[derive(Clone)]
@@ -49,7 +52,7 @@ impl Account {
             .ok()
             .filter(|seed| has_session(seed))
             .map(|seed| Signed { ytm: Arc::new(client(&dir, &seed)), profile: None });
-        Account { dir, signed_in: RwLock::new(signed_in) }
+        Account { dir, signed_in: RwLock::new(signed_in), expired: watch::Sender::new(false) }
     }
 
     pub fn is_signed_in(&self) -> bool {
@@ -76,7 +79,9 @@ impl Account {
             log::debug!("account: rotation right after sign-in: {e:#}");
         }
         let _ = write_private(&self.dir.join("rotated"), b"");
+        let _ = write_private(&self.dir.join("renewed"), b"");
         *self.signed_in.write().unwrap() = Some(Signed { ytm, profile: Some(profile.clone()) });
+        self.set_expired(false);
         log::info!("account: signed in");
         Ok(profile)
     }
@@ -86,6 +91,7 @@ impl Account {
         for f in ["cookies.txt", "cookies.json"] {
             let _ = std::fs::remove_file(self.dir.join(f));
         }
+        self.set_expired(false);
         log::info!("account: signed out");
     }
 
@@ -103,6 +109,45 @@ impl Account {
         Ok(Some(p))
     }
 
+    /// True while Google no longer accepts the sign-in; watch it for changes.
+    pub fn expired(&self) -> watch::Receiver<bool> {
+        self.expired.subscribe()
+    }
+
+    fn set_expired(&self, now: bool) {
+        self.expired.send_if_modified(|was| std::mem::replace(was, now) != now);
+    }
+
+    /// Asks YouTube Music whether the sign-in still counts, after something failed that an ended
+    /// session would explain. Any other failure (no network) leaves the answer as it was.
+    pub async fn check(&self) -> bool {
+        let Some(ytm) = self.client() else { return false };
+        let expired = match ytm.profile().await {
+            Ok(_) => false,
+            Err(e) if session_ended(&format!("{e:#}")) => true,
+            Err(e) => {
+                log::debug!("account: cannot check the sign-in: {e:#}");
+                return *self.expired.borrow();
+            }
+        };
+        // A new sign-in while this one was being checked has its own answer.
+        if self.client().is_some_and(|now| Arc::ptr_eq(&now, &ytm)) {
+            if expired && !*self.expired.borrow() {
+                log::warn!("account: the sign-in expired; cookies last renewed {}", self.last_renewed());
+            }
+            self.set_expired(expired);
+        }
+        *self.expired.borrow()
+    }
+
+    /// For the log: how long the session went without a renewal before it ended.
+    fn last_renewed(&self) -> String {
+        match std::fs::metadata(self.dir.join("renewed")).and_then(|m| m.modified()) {
+            Ok(t) => format!("{} min ago", t.elapsed().unwrap_or_default().as_secs() / 60),
+            Err(_) => "at an unknown time".into(),
+        }
+    }
+
     /// Google stops accepting a session nobody rotates, as an open tab would. At most once per
     /// [`ROTATE_EVERY`], across restarts too: rotating on every launch got 429s from Google when
     /// the app restarted every minute. A failed attempt waits the same interval.
@@ -116,10 +161,24 @@ impl Account {
         }
         let _ = write_private(&marker, b"");
         match ytm.rotate_cookies().await {
-            Ok(()) => log::debug!("account: cookies rotated"),
-            Err(e) => log::warn!("account: cookie rotation: {e:#}"),
+            Ok(()) => {
+                let _ = write_private(&self.dir.join("renewed"), b"");
+                log::debug!("account: cookies rotated");
+                if *self.expired.borrow() {
+                    self.check().await;
+                }
+            }
+            Err(e) => {
+                log::warn!("account: cookie rotation: {e:#}");
+                self.check().await;
+            }
         }
     }
+}
+
+/// The account menu came back without an account, which is how YouTube Music answers a guest.
+fn session_ended(error: &str) -> bool {
+    error.contains("no active account") || error.contains("401 Unauthorized")
 }
 
 fn client(dir: &Path, seed: &str) -> YtMusic {
@@ -155,6 +214,13 @@ mod tests {
         assert!(has_session("__Secure-3PAPISID=x"));
         assert!(!has_session("VISITOR_INFO1_LIVE=abc; YSC=def"));
         assert!(!has_session(""));
+    }
+
+    #[test]
+    fn only_a_guest_answer_ends_the_session() {
+        assert!(session_ended("account menu has no active account"));
+        assert!(!session_ended("cannot reach account/account_menu: connection refused"));
+        assert!(!session_ended("account/account_menu failed with status 503 Service Unavailable"));
     }
 
     #[test]
