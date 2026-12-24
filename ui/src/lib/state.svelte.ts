@@ -46,7 +46,8 @@ class Player {
 }
 
 class Ui {
-  view = $state<View>(load<View>('hum.view', 'home'))
+  /** hum always opens on Home, whatever page it was closed on. */
+  view = $state<View>('home')
   nowPlayingOpen = $state(false)
   /** Phone Now Playing: the Up next and lyrics sheet is pulled up over the player. */
   npSheet = $state(false)
@@ -66,9 +67,9 @@ class Ui {
   toast = $state<string | null>(null)
   /** A report the toast offers to copy (a song that wouldn't play). */
   toastDetails = $state<string | null>(null)
-  playlistId = $state<number | null>(load<number | null>('hum.playlistId', null))
-  artistId = $state<string | null>(load<string | null>('hum.artistId', null))
-  albumId = $state<string | null>(load<string | null>('hum.albumId', null))
+  playlistId = $state<number | null>(null)
+  artistId = $state<string | null>(null)
+  albumId = $state<string | null>(null)
   /** Pages visited before this one, for Back (button, Alt+Left, mouse back). */
   history = $state<Place[]>([])
   playlists = $state<PlaylistSummary[]>([])
@@ -136,10 +137,6 @@ function show(p: Place) {
   ui.albumId = p.albumId
   ui.nowPlayingOpen = false
   ui.npSheet = false
-  save('hum.view', p.view)
-  save('hum.playlistId', p.playlistId)
-  save('hum.artistId', p.artistId)
-  save('hum.albumId', p.albumId)
 }
 
 function navigate(change: Partial<Place>) {
@@ -168,12 +165,6 @@ export function markBackStep() {
 // the gesture doesn't later spend a back on a step that's already closed.
 let skipPops = 0
 if (android) {
-  // hum reopens on the tab it was left on, with no history: Back from there goes Home first,
-  // and only Back on Home leaves (Android then keeps hum in the background, still playing).
-  if (ui.view !== 'home') {
-    ui.history = [{ view: 'home', playlistId: null, artistId: null, albumId: null, libraryTab: 'playlists' }]
-    markBackStep()
-  }
   addEventListener('popstate', () => {
     if (skipPops > 0) skipPops--
     else if (ui.npSheet) ui.npSheet = false
